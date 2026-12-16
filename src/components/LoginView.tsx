@@ -64,6 +64,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [showDirectory, setShowDirectory] = useState(true);
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -145,21 +146,30 @@ export const LoginView: React.FC<LoginViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#F3F6F6] flex flex-col justify-center py-8 px-4 sm:px-6 lg:px-10">
-      <div className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left: Institutional Showcase + Account Selector */}
-        <div className="lg:col-span-6 bg-[#0B2322] text-slate-100 rounded-2xl p-7 sm:p-9 flex flex-col justify-between relative overflow-hidden border border-[#173B39]">
-          {/* Subtle architectural coastal/medical SVG pattern */}
-          <svg
-            className="absolute right-0 top-0 w-72 h-72 text-teal-400/10 pointer-events-none"
-            viewBox="0 0 240 240"
-            fill="none"
+    <div className="min-h-screen bg-[#F4F7F6] flex flex-col justify-center py-8 px-4 sm:px-6 lg:px-10">
+      <div className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch animate-fade-up">
+        {/* Left: Institutional Showcase with Architectural Backdrop */}
+        <div className="lg:col-span-6 bg-[#071E1D] text-slate-100 rounded-2xl p-7 sm:p-9 flex flex-col justify-between relative overflow-hidden border border-[#143D3A]">
+          {!heroImgFailed ? (
+            <img
+              src="/src/assets/images/hero_puskesmas_building_1797423201541.jpg"
+              alt="Gedung UPTD Puskesmas Kebonagung Kabupaten Pacitan"
+              referrerPolicy="no-referrer"
+              onError={() => setHeroImgFailed(true)}
+              className="absolute inset-0 w-full h-full object-cover object-center opacity-55"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-br from-[#0F766E]/35 via-[#071E1D] to-[#041413]"
+            />
+          )}
+
+          {/* Measured Contrast Scrim (>= 4.5:1 text legibility) */}
+          <div
             aria-hidden="true"
-          >
-            <circle cx="190" cy="50" r="90" stroke="currentColor" strokeWidth="1" />
-            <circle cx="190" cy="50" r="130" stroke="currentColor" strokeWidth="1" />
-            <circle cx="190" cy="50" r="170" stroke="currentColor" strokeWidth="1" />
-          </svg>
+            className="absolute inset-0 bg-gradient-to-t from-[#051817] via-[#07211F]/88 to-[#092B29]/70"
+          />
 
           <div className="relative space-y-6">
             <div className="flex items-center gap-3.5">
@@ -170,10 +180,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
                 aria-hidden="true"
-                className="shrink-0"
+                className="shrink-0 drop-shadow-sm"
               >
-                <rect width="38" height="38" rx="9" fill="#0F766E" />
-                <rect x="0.75" y="0.75" width="36.5" height="36.5" rx="8.25" stroke="#2DD4BF" strokeOpacity="0.4" strokeWidth="1.5" />
+                <rect width="38" height="38" rx="10" fill="#0F766E" />
+                <rect x="0.75" y="0.75" width="36.5" height="36.5" rx="9.25" stroke="#5EEAD4" strokeOpacity="0.45" strokeWidth="1.5" />
                 <path
                   d="M19 9.5C13.753 9.5 9.5 13.753 9.5 19C9.5 24.247 13.753 28.5 19 28.5C24.247 28.5 28.5 24.247 28.5 19C28.5 13.753 24.247 9.5 19 9.5Z"
                   stroke="#99F6E4"
@@ -190,43 +200,56 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <div className="text-base font-bold tracking-tight text-white font-display">
                   UPTD Puskesmas Kebonagung
                 </div>
-                <div className="text-xs text-teal-200/80">
+                <div className="text-xs text-teal-100/85">
                   Dinas Kesehatan Kabupaten Pacitan · Jawa Timur
                 </div>
               </div>
             </div>
 
-            <div>
+            <div className="pt-2">
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white text-balance leading-snug">
                 Sistem Informasi Data Kepegawaian Terpadu
               </h1>
-              <p className="mt-2.5 text-sm text-teal-100/80 leading-relaxed max-w-lg">
-                Akses mandiri untuk pengelolaan arsip berkas pegawai, pemantauan masa berlaku STR &amp; SIP, serta pengajuan cuti dan ijin dinas.
+              <p className="mt-3 text-sm text-teal-50/85 leading-relaxed max-w-lg">
+                Akses mandiri pengelolaan arsip berkas pegawai, pemantauan masa berlaku STR &amp; SIP, serta pengajuan cuti dan ijin dinas dalam satu portal terpadu.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-              <div className="bg-[#123331] border border-[#1E4A47] rounded-xl p-3.5">
-                <FolderOpen className="w-4 h-4 text-teal-300" />
-                <div className="mt-2 text-xs font-semibold text-white">Arsip Berkas</div>
-                <div className="mt-0.5 text-xs text-teal-200/70">Ijazah, KTP, KK &amp; SK</div>
+            {/* Clean unboxed hairline capability rows (no cards-within-cards) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-white/15">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                  <FolderOpen className="w-3.5 h-3.5 text-teal-300 shrink-0" />
+                  <span>Arsip Berkas</span>
+                </div>
+                <p className="text-xs text-teal-100/75 leading-relaxed">
+                  Ijazah, KTP, KK &amp; SK terstruktur
+                </p>
               </div>
-              <div className="bg-[#123331] border border-[#1E4A47] rounded-xl p-3.5">
-                <FileCheck2 className="w-4 h-4 text-teal-300" />
-                <div className="mt-2 text-xs font-semibold text-white">Kendali STR/SIP</div>
-                <div className="mt-0.5 text-xs text-teal-200/70">Notifikasi jatuh tempo</div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                  <FileCheck2 className="w-3.5 h-3.5 text-teal-300 shrink-0" />
+                  <span>Kendali STR/SIP</span>
+                </div>
+                <p className="text-xs text-teal-100/75 leading-relaxed">
+                  Pantau jatuh tempo izin praktik
+                </p>
               </div>
-              <div className="bg-[#123331] border border-[#1E4A47] rounded-xl p-3.5">
-                <Users className="w-4 h-4 text-teal-300" />
-                <div className="mt-2 text-xs font-semibold text-white">Cuti &amp; Ijin</div>
-                <div className="mt-0.5 text-xs text-teal-200/70">Pengajuan &amp; kuota</div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                  <Users className="w-3.5 h-3.5 text-teal-300 shrink-0" />
+                  <span>Cuti &amp; Ijin</span>
+                </div>
+                <p className="text-xs text-teal-100/75 leading-relaxed">
+                  Pengajuan &amp; sisa kuota tahunan
+                </p>
               </div>
             </div>
           </div>
 
-          <div className="relative mt-8 pt-4 border-t border-[#173B39] flex items-center justify-between text-xs text-teal-200/70">
+          <div className="relative mt-8 pt-4 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-teal-100/80">
             <span>Jl. Raya Pacitan–Lorok KM 14, Kebonagung</span>
-            <span className="font-mono tabular-nums">
+            <span className="font-mono tabular-nums text-teal-200">
               {storageMode === 'd1'
                 ? 'Sinkronisasi Cloud D1'
                 : storageMode === 'checking'
@@ -238,7 +261,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
         {/* Right: Login Card + Quick Account Picker */}
         <div className="lg:col-span-6 flex flex-col gap-5">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm flex-1 flex flex-col justify-center">
             {/* Mode Switcher */}
             <div
               className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-5"

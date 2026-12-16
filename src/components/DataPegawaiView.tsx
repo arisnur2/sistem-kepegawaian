@@ -19,6 +19,7 @@ import {
 import {
   formatFileSize,
   formatTanggalID,
+  getInisial,
   KATEGORI_DOKUMEN_OPTIONS,
 } from '../utils/kepegawaianUtils';
 import { ConfirmModal } from './ConfirmModal';
@@ -244,11 +245,16 @@ export const DataPegawaiView: React.FC<DataPegawaiViewProps> = ({
       {/* Employee Core Identity Card (Printable) */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 print-full">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          <div>
-            <div className="text-xs font-medium text-slate-500">Identitas Data Induk Pegawai</div>
-            <h2 className="text-lg font-bold text-slate-900 mt-0.5">{activePegawai.nama}</h2>
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-teal-700 to-[#0B2E2B] text-white font-bold text-sm flex items-center justify-center shrink-0">
+              {getInisial(activePegawai.nama)}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-slate-500">Identitas Data Induk Pegawai</div>
+              <h2 className="text-lg font-bold text-slate-900 mt-0.5 truncate">{activePegawai.nama}</h2>
+            </div>
           </div>
-          <div className="text-xs text-slate-600 tabular-nums">
+          <div className="text-xs text-slate-600 tabular-nums shrink-0">
             User ID: <span className="font-mono font-semibold text-teal-800">{activePegawai.userId}</span>
             <span className="mx-2 text-slate-300">·</span>
             <span>{activePegawai.statusKepegawaian}</span>

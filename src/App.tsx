@@ -189,7 +189,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F3F6F6] text-slate-900">
+    <div className="min-h-screen flex bg-[#F4F7F6] text-slate-900">
       <Sidebar
         currentUser={currentUser}
         activeTab={activeTab}
@@ -254,7 +254,10 @@ export default function App() {
         </header>
 
         {/* Main Content Viewport */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1280px] w-full mx-auto">
+        <main
+          key={activeTab}
+          className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1280px] w-full mx-auto animate-fade-up"
+        >
           {activeTab === 'ringkasan' && (
             <RingkasanView
               currentUser={currentUser}

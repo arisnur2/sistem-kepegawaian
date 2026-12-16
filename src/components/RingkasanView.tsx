@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -41,6 +41,8 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
   onSelectPegawai,
 }) => {
   const isAdmin = currentUser.roleAkun === 'admin';
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [archiveImgFailed, setArchiveImgFailed] = useState(false);
 
   const todayFormatted = useMemo(() => {
     return new Intl.DateTimeFormat('id-ID', {
@@ -121,16 +123,26 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
     return (
       <div className="space-y-6">
         {/* Personal Hero Banner */}
-        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0F766E] via-[#0D625B] to-[#0B2322] text-white p-6 sm:p-8 border border-[#134E4A]">
-          <svg
-            className="absolute right-0 top-0 w-72 h-72 text-teal-300/10 pointer-events-none"
-            viewBox="0 0 240 240"
-            fill="none"
+        <section className="relative overflow-hidden rounded-2xl bg-[#072220] text-white p-6 sm:p-8 border border-[#143D3A]">
+          {!heroImgFailed ? (
+            <img
+              src="/src/assets/images/hero_puskesmas_building_1797423201541.jpg"
+              alt="Gedung UPTD Puskesmas Kebonagung"
+              referrerPolicy="no-referrer"
+              onError={() => setHeroImgFailed(true)}
+              className="hidden sm:block absolute right-0 top-0 h-full w-[58%] object-cover object-center opacity-50"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-br from-[#0F766E]/35 via-[#072220] to-[#051817]"
+            />
+          )}
+          <div
             aria-hidden="true"
-          >
-            <circle cx="190" cy="40" r="85" stroke="currentColor" strokeWidth="1" />
-            <circle cx="190" cy="40" r="130" stroke="currentColor" strokeWidth="1" />
-          </svg>
+            className="absolute inset-0 bg-gradient-to-r from-[#072220] via-[#072220]/90 to-[#072220]/35"
+          />
+
           <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div>
               <div className="text-xs font-medium text-teal-200/90 tabular-nums">
@@ -139,7 +151,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
               <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-balance">
                 Selamat Datang, {currentUser.nama}
               </h1>
-              <p className="mt-1.5 text-sm text-teal-100/85">
+              <p className="mt-1.5 text-sm text-teal-50/85">
                 {currentUser.jabatan} · {currentUser.unitKerja} · NIP/NRPTT{' '}
                 <span className="font-mono">{currentUser.nip}</span>
               </p>
@@ -148,7 +160,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('data-pegawai')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-white text-teal-950 rounded-xl hover:bg-teal-50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-white text-teal-950 rounded-xl hover:bg-teal-50 transition-colors whitespace-nowrap shadow-sm"
               >
                 <FolderOpen className="w-4 h-4 text-teal-700" />
                 <span>Data Pegawai &amp; Berkas</span>
@@ -156,7 +168,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('cuti')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-[#134E4A] text-white border border-teal-400/30 rounded-xl hover:bg-[#175F5A] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-[#103D39]/90 text-white border border-teal-400/35 rounded-xl hover:bg-[#154E49] transition-colors whitespace-nowrap"
               >
                 <CalendarClock className="w-4 h-4 text-teal-200" />
                 <span>Ajukan Cuti / Ijin</span>
@@ -167,7 +179,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
 
         {/* 4-column Personal KPI Strip */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
+          <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-teal-300/80 hover:shadow-sm transition-all duration-150">
             <div className="flex items-center justify-between">
               <div className="text-xs font-medium text-slate-500">Arsip Dokumen Pribadi</div>
               <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
@@ -189,7 +201,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
+          <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-teal-300/80 hover:shadow-sm transition-all duration-150">
             <div className="flex items-center justify-between">
               <div className="text-xs font-medium text-slate-500">Sisa Cuti Tahunan</div>
               <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center">
@@ -214,7 +226,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
+          <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-teal-300/80 hover:shadow-sm transition-all duration-150">
             <div className="flex items-center justify-between">
               <div className="text-xs font-medium text-slate-500">Status STR</div>
               <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
@@ -229,7 +241,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
+          <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-teal-300/80 hover:shadow-sm transition-all duration-150">
             <div className="flex items-center justify-between">
               <div className="text-xs font-medium text-slate-500">Status SIP</div>
               <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
@@ -294,26 +306,51 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
             )}
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between">
             <div>
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
-                  <FolderOpen className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-base font-semibold text-slate-900">
-                    Kelengkapan Berkas Kepegawaian
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Ijazah, KTP, Kartu Keluarga, SK, STR, dan SIP
-                  </p>
-                </div>
+              <div className="relative h-32 w-full bg-slate-100 overflow-hidden">
+                {!archiveImgFailed ? (
+                  <img
+                    src="/src/assets/images/medical_records_archive_1797423201710.jpg"
+                    alt="Arsip dokumen kepegawaian puskesmas"
+                    referrerPolicy="no-referrer"
+                    onError={() => setArchiveImgFailed(true)}
+                    className="w-full h-full object-cover object-center"
+                  />
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="w-full h-full bg-gradient-to-br from-teal-700/15 via-slate-100 to-teal-900/10 flex items-center justify-center"
+                  >
+                    <FolderOpen className="w-8 h-8 text-teal-700/40" />
+                  </div>
+                )}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/25 to-transparent"
+                />
               </div>
-              <p className="mt-4 text-xs text-slate-600 leading-relaxed">
-                Pastikan seluruh berkas penting Anda sudah diunggah pada menu Data Pegawai agar siap dilihat, dicetak, atau diunduh sewaktu-waktu oleh Anda maupun Tata Usaha Puskesmas Kebonagung.
-              </p>
+
+              <div className="p-6 pb-2">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+                    <FolderOpen className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-semibold text-slate-900">
+                      Kelengkapan Berkas Kepegawaian
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Ijazah, KTP, Kartu Keluarga, SK, STR, dan SIP
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-3.5 text-xs text-slate-600 leading-relaxed">
+                  Pastikan seluruh berkas penting Anda sudah diunggah pada menu Data Pegawai agar siap dilihat, dicetak, atau diunduh sewaktu-waktu oleh Anda maupun Tata Usaha Puskesmas Kebonagung.
+                </p>
+              </div>
             </div>
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+            <div className="px-6 py-4 mt-4 border-t border-slate-100 flex items-center justify-between">
               <span className="text-xs text-slate-500 tabular-nums">
                 <strong className="text-slate-900">{myDocs.length}</strong> dokumen tersimpan
               </span>
@@ -335,22 +372,51 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
   const pctPns = stats.total > 0 ? Math.round((stats.pns / stats.total) * 100) : 0;
   const pctPppk = stats.total > 0 ? Math.round((stats.pppk / stats.total) * 100) : 0;
   const pctBlud = stats.total > 0 ? Math.round((stats.blud / stats.total) * 100) : 0;
-  const pctKontrak = Math.max(0, 100 - pctPns - pctPppk - pctBlud);
+  const pctKontrak = stats.total > 0 ? Math.max(0, 100 - pctPns - pctPppk - pctBlud) : 0;
+  const pctAsn = stats.total > 0 ? Math.round((stats.asn / stats.total) * 100) : 0;
+  const pctNonAsn = stats.total > 0 ? Math.max(0, 100 - pctAsn) : 0;
+
+  const donutRadius = 42;
+  const donutCircumference = 2 * Math.PI * donutRadius;
+  const donutSegments = useMemo(() => {
+    const raw = [
+      { label: 'PNS', count: stats.pns, color: '#0F766E' },
+      { label: 'PPPK', count: stats.pppk, color: '#14B8A6' },
+      { label: 'BLUD', count: stats.blud, color: '#0284C7' },
+      { label: 'Kontrak', count: stats.kontrak, color: '#94A3B8' },
+    ].filter((seg) => seg.count > 0);
+    let offset = 0;
+    return raw.map((seg) => {
+      const fraction = stats.total > 0 ? seg.count / stats.total : 0;
+      const length = fraction * donutCircumference;
+      const currentOffset = offset;
+      offset += length;
+      return { ...seg, length, offset: currentOffset };
+    });
+  }, [stats.pns, stats.pppk, stats.blud, stats.kontrak, stats.total, donutCircumference]);
 
   return (
     <div className="space-y-6">
       {/* Executive Welcome Hero Banner */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0F766E] via-[#0D625B] to-[#0B2322] text-white p-6 sm:p-8 border border-[#134E4A]">
-        <svg
-          className="absolute right-0 top-0 w-80 h-80 text-teal-300/10 pointer-events-none"
-          viewBox="0 0 240 240"
-          fill="none"
+      <section className="relative overflow-hidden rounded-2xl bg-[#072220] text-white p-6 sm:p-8 border border-[#143D3A]">
+        {!heroImgFailed ? (
+          <img
+            src="/src/assets/images/hero_puskesmas_building_1797423201541.jpg"
+            alt="Gedung UPTD Puskesmas Kebonagung Pacitan"
+            referrerPolicy="no-referrer"
+            onError={() => setHeroImgFailed(true)}
+            className="hidden sm:block absolute right-0 top-0 h-full w-[56%] object-cover object-center opacity-50"
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-br from-[#0F766E]/35 via-[#072220] to-[#051817]"
+          />
+        )}
+        <div
           aria-hidden="true"
-        >
-          <circle cx="195" cy="45" r="85" stroke="currentColor" strokeWidth="1" />
-          <circle cx="195" cy="45" r="130" stroke="currentColor" strokeWidth="1" />
-          <circle cx="195" cy="45" r="175" stroke="currentColor" strokeWidth="1" />
-        </svg>
+          className="absolute inset-0 bg-gradient-to-r from-[#072220] via-[#072220]/90 to-[#072220]/35"
+        />
 
         <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
@@ -360,7 +426,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
             <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-balance">
               Ikhtisar Kepegawaian Puskesmas
             </h1>
-            <p className="mt-1.5 text-sm text-teal-100/85 max-w-2xl">
+            <p className="mt-1.5 text-sm text-teal-50/85 max-w-2xl">
               Pantau kekuatan formasi SDM ASN &amp; Non-ASN, kepatuhan legalitas STR/SIP tenaga kesehatan, jadwal KGB, serta pengarsipan berkas karyawan.
             </p>
           </div>
@@ -369,7 +435,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('arsip-pegawai')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-white text-teal-950 rounded-xl hover:bg-teal-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-white text-teal-950 rounded-xl hover:bg-teal-50 transition-colors whitespace-nowrap shadow-sm"
             >
               <Archive className="w-4 h-4 text-teal-700" />
               <span>Arsip Pegawai ({dokumenList.length})</span>
@@ -377,7 +443,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('pegawai')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-[#134E4A] text-white border border-teal-400/30 rounded-xl hover:bg-[#175F5A] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-[#103D39]/90 text-white border border-teal-400/35 rounded-xl hover:bg-[#154E49] transition-colors whitespace-nowrap"
             >
               <Users className="w-4 h-4 text-teal-200" />
               <span>Direktori Pegawai</span>
@@ -388,7 +454,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
 
       {/* 4-column KPI strip */}
       <section aria-label="Metrik Utama Kepegawaian" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-teal-300/80 hover:shadow-sm transition-all duration-150">
           <div className="flex items-center justify-between">
             <div className="text-xs font-medium text-slate-500">Total Pegawai Aktif</div>
             <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
@@ -408,7 +474,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-teal-300/80 hover:shadow-sm transition-all duration-150">
           <div className="flex items-center justify-between">
             <div className="text-xs font-medium text-slate-500">Aparatur Sipil Negara</div>
             <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center">
@@ -423,12 +489,17 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
               {stats.pns} PNS · {stats.pppk} PPPK
             </span>
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500 tabular-nums">
-            {stats.total > 0 ? Math.round((stats.asn / stats.total) * 100) : 0}% dari total formasi SDM
+          <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
+            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-full bg-teal-700 rounded-full" style={{ width: `${pctAsn}%` }} />
+            </div>
+            <div className="text-xs text-slate-500 tabular-nums">
+              {pctAsn}% dari total formasi SDM
+            </div>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-teal-300/80 hover:shadow-sm transition-all duration-150">
           <div className="flex items-center justify-between">
             <div className="text-xs font-medium text-slate-500">Non-ASN (BLUD &amp; Kontrak)</div>
             <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
@@ -439,14 +510,21 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
             <span className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
               {stats.bludKontrak}
             </span>
-            <span className="text-xs text-slate-600">Tenaga Klinis &amp; Penunjang</span>
+            <span className="text-xs text-slate-600 tabular-nums">
+              {pctNonAsn}% Formasi
+            </span>
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500 tabular-nums">
-            {stats.blud} BLUD · {stats.kontrak} Kontrak Daerah
+          <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
+            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-full bg-sky-600 rounded-full" style={{ width: `${pctNonAsn}%` }} />
+            </div>
+            <div className="text-xs text-slate-500 tabular-nums">
+              {stats.blud} BLUD · {stats.kontrak} Kontrak Daerah
+            </div>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-teal-300/80 hover:shadow-sm transition-all duration-150">
           <div className="flex items-center justify-between">
             <div className="text-xs font-medium text-slate-500">Peringatan STR &amp; SIP</div>
             <div
@@ -655,7 +733,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
 
         {/* Right column (5 cols): Komposisi Status & Distribusi Profesi */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
                 Proporsi Status Kepegawaian
@@ -665,66 +743,86 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
               </p>
             </div>
 
-            {/* Clean proportional segmented bar */}
-            <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex">
-              {stats.pns > 0 && (
-                <div
-                  className="h-full bg-teal-700"
-                  style={{ width: `${pctPns}%` }}
-                  title={`PNS: ${stats.pns}`}
-                />
-              )}
-              {stats.pppk > 0 && (
-                <div
-                  className="h-full bg-teal-500"
-                  style={{ width: `${pctPppk}%` }}
-                  title={`PPPK: ${stats.pppk}`}
-                />
-              )}
-              {stats.blud > 0 && (
-                <div
-                  className="h-full bg-sky-600"
-                  style={{ width: `${pctBlud}%` }}
-                  title={`BLUD: ${stats.blud}`}
-                />
-              )}
-              {stats.kontrak > 0 && (
-                <div
-                  className="h-full bg-slate-400"
-                  style={{ width: `${pctKontrak}%` }}
-                  title={`Kontrak Daerah: ${stats.kontrak}`}
-                />
-              )}
-            </div>
+            <div className="flex flex-col sm:flex-row items-center gap-5">
+              {/* SVG Multi-segment Donut Chart */}
+              <div className="relative w-32 h-32 shrink-0">
+                <svg
+                  viewBox="0 0 120 120"
+                  className="w-full h-full -rotate-90"
+                  role="img"
+                  aria-label={`Komposisi status pegawai dari total ${stats.total} pegawai`}
+                >
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r={donutRadius}
+                    fill="none"
+                    stroke="#F1F5F9"
+                    strokeWidth="14"
+                  />
+                  {donutSegments.map((seg) => (
+                    <circle
+                      key={seg.label}
+                      cx="60"
+                      cy="60"
+                      r={donutRadius}
+                      fill="none"
+                      stroke={seg.color}
+                      strokeWidth="14"
+                      strokeDasharray={`${seg.length} ${donutCircumference - seg.length}`}
+                      strokeDashoffset={-seg.offset}
+                    />
+                  ))}
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                  <span className="text-2xl font-bold text-slate-900 tabular-nums leading-none">
+                    {stats.total}
+                  </span>
+                  <span className="mt-1 text-[11px] font-medium text-slate-500">Pegawai</span>
+                </div>
+              </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs pt-1 tabular-nums">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <span className="flex items-center gap-2 text-slate-700">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-teal-700 shrink-0" />
-                  <span>PNS</span>
-                </span>
-                <span className="font-mono font-semibold text-slate-900">{stats.pns}</span>
-              </div>
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <span className="flex items-center gap-2 text-slate-700">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-teal-500 shrink-0" />
-                  <span>PPPK</span>
-                </span>
-                <span className="font-mono font-semibold text-slate-900">{stats.pppk}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-slate-700">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-sky-600 shrink-0" />
-                  <span>BLUD</span>
-                </span>
-                <span className="font-mono font-semibold text-slate-900">{stats.blud}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-slate-700">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-slate-400 shrink-0" />
-                  <span>Kontrak</span>
-                </span>
-                <span className="font-mono font-semibold text-slate-900">{stats.kontrak}</span>
+              <div className="flex-1 w-full space-y-2.5 text-xs tabular-nums">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <span className="flex items-center gap-2 text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-teal-700 shrink-0" />
+                    <span>PNS</span>
+                  </span>
+                  <span className="font-mono font-semibold text-slate-900">
+                    {stats.pns}{' '}
+                    <span className="text-slate-400 font-normal">({pctPns}%)</span>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <span className="flex items-center gap-2 text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-teal-500 shrink-0" />
+                    <span>PPPK</span>
+                  </span>
+                  <span className="font-mono font-semibold text-slate-900">
+                    {stats.pppk}{' '}
+                    <span className="text-slate-400 font-normal">({pctPppk}%)</span>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <span className="flex items-center gap-2 text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-sky-600 shrink-0" />
+                    <span>BLUD</span>
+                  </span>
+                  <span className="font-mono font-semibold text-slate-900">
+                    {stats.blud}{' '}
+                    <span className="text-slate-400 font-normal">({pctBlud}%)</span>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-slate-400 shrink-0" />
+                    <span>Kontrak Daerah</span>
+                  </span>
+                  <span className="font-mono font-semibold text-slate-900">
+                    {stats.kontrak}{' '}
+                    <span className="text-slate-400 font-normal">({pctKontrak}%)</span>
+                  </span>
+                </div>
               </div>
             </div>
           </div>

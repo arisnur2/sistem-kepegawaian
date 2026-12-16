@@ -56,21 +56,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
 
   const renderContent = () => (
-    <div className="flex h-full flex-col justify-between bg-[#0B2322] text-slate-100 border-r border-[#173B39]">
+    <div className="flex h-full flex-col justify-between bg-[#071E1D] text-slate-100 border-r border-[#123634]">
       <div>
-        <div className="flex items-center justify-between px-5 py-5 border-b border-[#173B39]">
+        <div className="flex items-center justify-between px-5 py-5 border-b border-[#123634]">
           <div className="flex items-center gap-3 min-w-0">
             <svg
-              width="38"
-              height="38"
+              width="40"
+              height="40"
               viewBox="0 0 38 38"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
               aria-hidden="true"
               className="shrink-0"
             >
-              <rect width="38" height="38" rx="9" fill="#0F766E" />
-              <rect x="0.75" y="0.75" width="36.5" height="36.5" rx="8.25" stroke="#2DD4BF" strokeOpacity="0.35" strokeWidth="1.5" />
+              <rect width="38" height="38" rx="10" fill="#0F766E" />
+              <rect x="0.75" y="0.75" width="36.5" height="36.5" rx="9.25" stroke="#5EEAD4" strokeOpacity="0.35" strokeWidth="1.5" />
               <path
                 d="M19 9.5C13.753 9.5 9.5 13.753 9.5 19C9.5 24.247 13.753 28.5 19 28.5C24.247 28.5 28.5 24.247 28.5 19C28.5 13.753 24.247 9.5 19 9.5Z"
                 stroke="#99F6E4"
@@ -87,7 +87,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="text-sm font-bold tracking-tight text-white truncate font-display">
                 Puskesmas Kebonagung
               </div>
-              <div className="text-xs text-teal-200/75 truncate tracking-wide">
+              <div className="text-xs text-teal-200/75 truncate tracking-[0.01em]">
                 Dinkes Kab. Pacitan
               </div>
             </div>
@@ -124,10 +124,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onSelectTab(item.id);
                   onCloseMobile();
                 }}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 text-sm rounded-lg transition-all duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 text-sm rounded-xl transition-all duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${
                   isActive
-                    ? 'bg-[#134E4A] text-white font-semibold shadow-sm'
-                    : 'text-teal-100/80 font-medium hover:bg-[#123331] hover:text-white'
+                    ? 'bg-[#114A45] text-white font-semibold border border-teal-400/20 shadow-sm'
+                    : 'text-teal-100/80 font-medium border border-transparent hover:bg-[#0E2E2C] hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
@@ -158,9 +158,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Logged-in Account & Logout */}
-      <div className="p-4 border-t border-[#173B39] bg-[#091D1C] space-y-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#134E4A] border border-teal-500/30 text-teal-100 font-bold text-xs flex items-center justify-center shrink-0">
+      <div className="p-4 border-t border-[#123634] bg-[#061817] space-y-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0F766E] to-[#114A45] border border-teal-400/30 text-white font-bold text-xs flex items-center justify-center shrink-0">
             {getInisial(currentUser.nama)}
           </div>
           <div className="min-w-0">
@@ -176,7 +176,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onLogout}
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-teal-100 bg-[#123331] border border-[#1E4A47] rounded-lg hover:bg-[#17423F] hover:text-white transition-colors"
+          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-teal-100 bg-[#0D2B29] border border-[#194542] rounded-xl hover:bg-[#133A37] hover:text-white transition-colors"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>Keluar Akun</span>

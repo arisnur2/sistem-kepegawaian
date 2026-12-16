@@ -164,13 +164,13 @@ export const ArsipPegawaiView: React.FC<ArsipPegawaiViewProps> = ({
 
       {/* Summary Strip */}
       <section aria-label="Ringkasan Arsip Dokumen" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 hover:border-teal-300/80 transition-colors">
           <div className="text-xs font-medium text-slate-500">Total Dokumen Terarsip</div>
           <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
             {stats.totalDokumen}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 hover:border-teal-300/80 transition-colors">
           <div className="text-xs font-medium text-slate-500">Pegawai Sudah Mengunggah</div>
           <div className="mt-1.5 flex items-baseline justify-between">
             <span className="text-2xl font-bold text-teal-700 tabular-nums">
@@ -181,13 +181,13 @@ export const ArsipPegawaiView: React.FC<ArsipPegawaiViewProps> = ({
             </span>
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 hover:border-teal-300/80 transition-colors">
           <div className="text-xs font-medium text-slate-500">Berkas Wajib (Ijazah/KTP/KK/SK)</div>
           <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
             {stats.totalCoreDocs}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 hover:border-teal-300/80 transition-colors">
           <div className="text-xs font-medium text-slate-500">Total Ukuran Arsip</div>
           <div className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
             {formatFileSize(stats.totalBytes)}
