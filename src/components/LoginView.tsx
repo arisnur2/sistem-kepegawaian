@@ -1,41 +1,125 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Eye,
   EyeOff,
   FileCheck2,
+  FileUp,
   FolderOpen,
   KeyRound,
   LogIn,
   ShieldCheck,
   User,
+  UserPlus,
   Users,
 } from 'lucide-react';
-import { Pegawai } from '../types/kepegawaian';
+import { Pegawai, StatusKepegawaian, UnitKerja } from '../types/kepegawaian';
+import { STATUS_KEPEGAWAIAN_OPTIONS, UNIT_KERJA_OPTIONS } from '../utils/kepegawaianUtils';
 
 interface LoginViewProps {
   pegawaiList: Pegawai[];
+  syncedAccountInfo?: { nama: string; userId: string } | null;
+  onImportJson?: (raw: string) => { ok: boolean; error?: string; count?: number };
   onLogin: (userId: string, password: string) => { ok: boolean; error?: string };
+  onRegisterKaryawan: (params: {
+    nama: string;
+    nipAtauNik: string;
+    password: string;
+    unitKerja: UnitKerja;
+    statusKepegawaian: StatusKepegawaian;
+  }) => { ok: boolean; error?: string };
 }
 
-export const LoginView: React.FC<LoginViewProps> = ({ pegawaiList, onLogin }) => {
+export const LoginView: React.FC<LoginViewProps> = ({
+  pegawaiList,
+  syncedAccountInfo,
+  onImportJson,
+  onLogin,
+  onRegisterKaryawan,
+}) => {
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  const [regNama, setRegNama] = useState('');
+  const [regNipNik, setRegNipNik] = useState('');
+  const [regUnitKerja, setRegUnitKerja] = useState<UnitKerja>('Poli Umum');
+  const [regStatus, setRegStatus] = useState<StatusKepegawaian>('PPPK');
+  const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [showDirectory, setShowDirectory] = useState(true);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (syncedAccountInfo) {
+      setAuthMode('login');
+      setUserId(syncedAccountInfo.userId);
+      setError(null);
+      setSyncNotice(
+        `Akun ${syncedAccountInfo.nama} (${syncedAccountInfo.userId}) berhasil ditambahkan ke perangkat ini. Silakan masukkan password Anda.`
+      );
+    }
+  }, [syncedAccountInfo]);
+
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onImportJson) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === 'string' ? reader.result : '';
+      const result = onImportJson(text);
+      if (result.ok) {
+        setError(null);
+        setSyncNotice(
+          `Data berhasil dipulihkan (${result.count ?? pegawaiList.length} akun pegawai tersedia di perangkat ini).`
+        );
+      } else {
+        setSyncNotice(null);
+        setError(result.error ?? 'Gagal membaca file cadangan JSON.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     const res = onLogin(userId, password);
     if (!res.ok) {
-      setError(res.error ?? 'Gagal masuk. Periksa User ID dan Password Anda.');
+      setError(res.error ?? 'Gagal masuk. Periksa User ID / NIP / NIK dan Password Anda.');
+    }
+  };
+
+  const handleRegisterSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSyncNotice(null);
+    if (regPassword.trim() !== regConfirmPassword.trim()) {
+      setError('Konfirmasi password tidak sama dengan password.');
+      return;
+    }
+    const res = onRegisterKaryawan({
+      nama: regNama,
+      nipAtauNik: regNipNik,
+      password: regPassword,
+      unitKerja: regUnitKerja,
+      statusKepegawaian: regStatus,
+    });
+    if (!res.ok) {
+      setError(res.error ?? 'Gagal mendaftarkan akun karyawan.');
     }
   };
 
   const handleQuickFill = (p: Pegawai) => {
+    setAuthMode('login');
     setUserId(p.userId);
     setPassword(p.password);
     setError(null);
@@ -130,83 +214,296 @@ export const LoginView: React.FC<LoginViewProps> = ({ pegawaiList, onLogin }) =>
         {/* Right: Login Card + Quick Account Picker */}
         <div className="lg:col-span-6 flex flex-col gap-5">
           <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900">Masuk ke Portal Pegawai</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Masukkan User ID, Email, atau NIP beserta Password akun Anda.
-              </p>
+            {/* Mode Switcher */}
+            <div
+              className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-5"
+              role="tablist"
+              aria-label="Mode akses portal"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authMode === 'login'}
+                onClick={() => {
+                  setAuthMode('login');
+                  setError(null);
+                }}
+                className={`inline-flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  authMode === 'login'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Masuk Akun</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authMode === 'register'}
+                onClick={() => {
+                  setAuthMode('register');
+                  setError(null);
+                  setSyncNotice(null);
+                }}
+                className={`inline-flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  authMode === 'register'
+                    ? 'bg-white text-teal-800 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Daftar Karyawan</span>
+              </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              {error && (
-                <div
-                  role="alert"
-                  className="px-3.5 py-2.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg"
-                >
-                  {error}
+            {authMode === 'login' ? (
+              <>
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Masuk ke Portal Pegawai</h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Masukkan NIP / NIK, User ID, atau Email beserta Password akun Anda.
+                  </p>
                 </div>
-              )}
 
-              <div>
-                <label
-                  htmlFor="login-userid"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  User ID / Email / NIP Pegawai
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="login-userid"
-                    type="text"
-                    required
-                    autoComplete="username"
-                    value={userId}
-                    onChange={(e) => setUserId(e.target.value)}
-                    placeholder="Contoh: endang.tu atau ratna.dokter"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700 focus:border-teal-700 transition-colors"
-                  />
-                </div>
-              </div>
+                <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+                  {syncNotice && (
+                    <div
+                      role="status"
+                      className="px-3.5 py-2.5 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2"
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                      <span>{syncNotice}</span>
+                    </div>
+                  )}
 
-              <div>
-                <label
-                  htmlFor="login-password"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Password
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Masukkan password akun"
-                    className="w-full pl-10 pr-11 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700 focus:border-teal-700 transition-colors"
-                  />
+                  {error && (
+                    <div
+                      role="alert"
+                      className="px-3.5 py-2.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg leading-relaxed"
+                    >
+                      {error}
+                    </div>
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="login-userid"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
+                    >
+                      NIP / NIK / User ID
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="login-userid"
+                        type="text"
+                        required
+                        autoComplete="username"
+                        value={userId}
+                        onChange={(e) => setUserId(e.target.value)}
+                        placeholder="NIP/NIK atau kebonagung.tu@gmail.com"
+                        className="w-full pl-10 pr-3.5 py-2.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700 focus:border-teal-700 transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="login-password"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
+                    >
+                      Password
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="login-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Masukkan password akun"
+                        className="w-full pl-10 pr-11 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700 focus:border-teal-700 transition-colors"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded"
+                        aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
                   <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded"
-                    aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                    type="submit"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-teal-700 rounded-xl hover:bg-teal-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    <LogIn className="w-4 h-4" />
+                    <span>Masuk ke Aplikasi</span>
                   </button>
+                </form>
+              </>
+            ) : (
+              <>
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Pendaftaran Akun Karyawan</h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Daftar mandiri menggunakan NIP atau NIK dan buat Password untuk mengakses Data Pegawai serta Cuti &amp; Ijin.
+                  </p>
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-teal-700 rounded-xl hover:bg-teal-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>Masuk ke Aplikasi</span>
-              </button>
-            </form>
+                <form onSubmit={handleRegisterSubmit} className="mt-5 space-y-3.5">
+                  {error && (
+                    <div
+                      role="alert"
+                      className="px-3.5 py-2.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg leading-relaxed"
+                    >
+                      {error}
+                    </div>
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="reg-nama"
+                      className="block text-xs font-semibold text-slate-700 mb-1"
+                    >
+                      Nama Lengkap &amp; Gelar <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      id="reg-nama"
+                      type="text"
+                      required
+                      value={regNama}
+                      onChange={(e) => setRegNama(e.target.value)}
+                      placeholder="Contoh: Siti Rahmawati, A.Md.Keb."
+                      className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="reg-nipnik"
+                      className="block text-xs font-semibold text-slate-700 mb-1"
+                    >
+                      NIP atau NIK (Untuk Login) <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      id="reg-nipnik"
+                      type="text"
+                      required
+                      value={regNipNik}
+                      onChange={(e) => setRegNipNik(e.target.value)}
+                      placeholder="Masukkan NIP atau 16 digit NIK KTP"
+                      className="w-full px-3.5 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="reg-status"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        Status Kepegawaian
+                      </label>
+                      <select
+                        id="reg-status"
+                        value={regStatus}
+                        onChange={(e) => setRegStatus(e.target.value as StatusKepegawaian)}
+                        className="w-full px-3 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700"
+                      >
+                        {STATUS_KEPEGAWAIAN_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="reg-unit"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        Unit Kerja
+                      </label>
+                      <select
+                        id="reg-unit"
+                        value={regUnitKerja}
+                        onChange={(e) => setRegUnitKerja(e.target.value as UnitKerja)}
+                        className="w-full px-3 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700"
+                      >
+                        {UNIT_KERJA_OPTIONS.map((u) => (
+                          <option key={u} value={u}>
+                            {u}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="reg-pass"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        Password <span className="text-red-600">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="reg-pass"
+                          type={showRegPassword ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          value={regPassword}
+                          onChange={(e) => setRegPassword(e.target.value)}
+                          placeholder="Min. 6 karakter"
+                          className="w-full pl-3.5 pr-9 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegPassword((prev) => !prev)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded"
+                          aria-label={showRegPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                        >
+                          {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="reg-confirm"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        Ulangi Password <span className="text-red-600">*</span>
+                      </label>
+                      <input
+                        id="reg-confirm"
+                        type={showRegPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        value={regConfirmPassword}
+                        onChange={(e) => setRegConfirmPassword(e.target.value)}
+                        placeholder="Ketik ulang password"
+                        className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-teal-700 rounded-xl hover:bg-teal-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    <span>Daftar &amp; Masuk ke Aplikasi</span>
+                  </button>
+                </form>
+              </>
+            )}
           </div>
 
           {/* Quick Account Reference Card */}
@@ -257,6 +554,31 @@ export const LoginView: React.FC<LoginViewProps> = ({ pegawaiList, onLogin }) =>
                     </div>
                   </button>
                 ))}
+              </div>
+            )}
+
+            {onImportJson && (
+              <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-slate-600">
+                  Akun baru dibuat di perangkat lain?
+                </span>
+                <div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={handleImportFile}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-teal-800 bg-white border border-slate-200 rounded-lg hover:bg-teal-50 transition-colors"
+                  >
+                    <FileUp className="w-3.5 h-3.5" />
+                    <span>Pulihkan Cadangan JSON</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>

@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import {
   Award,
+  Link2,
   Pencil,
   Plus,
   Trash2,
   X,
 } from 'lucide-react';
 import { DiklatRecord, Pegawai, PengajuanCuti } from '../types/kepegawaian';
+import { buildPegawaiInviteUrl } from '../utils/syncUtils';
 import {
   evaluateSipStatus,
   evaluateStrStatus,
@@ -24,6 +26,7 @@ interface PegawaiDetailDrawerProps {
   onDeleteRequest: (pegawai: Pegawai) => void;
   onAddDiklat: (pegawaiId: string, diklat: Omit<DiklatRecord, 'id'>) => void;
   onDeleteDiklat: (pegawaiId: string, diklatId: string) => void;
+  onNotify?: (msg: string, isError?: boolean) => void;
 }
 
 export const PegawaiDetailDrawer: React.FC<PegawaiDetailDrawerProps> = ({
@@ -34,6 +37,7 @@ export const PegawaiDetailDrawer: React.FC<PegawaiDetailDrawerProps> = ({
   onDeleteRequest,
   onAddDiklat,
   onDeleteDiklat,
+  onNotify,
 }) => {
   const [showDiklatForm, setShowDiklatForm] = useState(false);
   const [namaPelatihan, setNamaPelatihan] = useState('');
@@ -62,6 +66,18 @@ export const PegawaiDetailDrawer: React.FC<PegawaiDetailDrawerProps> = ({
     setPenyelenggara('');
     setNomorSertifikat('');
     setShowDiklatForm(false);
+  };
+
+  const handleCopyInviteLink = async () => {
+    const url = buildPegawaiInviteUrl(pegawai);
+    try {
+      await navigator.clipboard.writeText(url);
+      onNotify?.(
+        `Link Login HP untuk ${pegawai.nama} disalin. Kirim link ini ke HP karyawan agar bisa langsung login.`
+      );
+    } catch {
+      onNotify?.('Gagal menyalin link ke clipboard peramban.', true);
+    }
   };
 
   return (
@@ -108,7 +124,16 @@ export const PegawaiDetailDrawer: React.FC<PegawaiDetailDrawerProps> = ({
             <div className="text-xs text-slate-500 tabular-nums">
               Sisa Cuti Tahunan: <span className="font-semibold text-slate-900">{sisaCuti} dari {pegawai.jatahCutiTahunan} hari</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyInviteLink}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 whitespace-nowrap"
+                title="Salin link agar karyawan bisa membuka akunnya di HP/perangkat lain"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                <span>Salin Link Login HP</span>
+              </button>
               <button
                 type="button"
                 onClick={() => onEdit(pegawai)}

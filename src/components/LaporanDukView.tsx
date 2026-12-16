@@ -6,7 +6,7 @@ import {
   RotateCcw,
   Save,
 } from 'lucide-react';
-import { Pegawai, PengajuanCuti } from '../types/kepegawaian';
+import { DokumenPegawai, Pegawai, PengajuanCuti } from '../types/kepegawaian';
 import {
   exportPegawaiToCsv,
   formatTanggalID,
@@ -17,6 +17,7 @@ import {
 interface LaporanDukViewProps {
   pegawaiList: Pegawai[];
   cutiList: PengajuanCuti[];
+  dokumenList: DokumenPegawai[];
   lastUpdated: string;
   onImportJson: (raw: string) => { ok: boolean; error?: string };
   onResetRequest: () => void;
@@ -26,6 +27,7 @@ interface LaporanDukViewProps {
 export const LaporanDukView: React.FC<LaporanDukViewProps> = ({
   pegawaiList,
   cutiList,
+  dokumenList,
   lastUpdated,
   onImportJson,
   onResetRequest,
@@ -46,6 +48,7 @@ export const LaporanDukView: React.FC<LaporanDukViewProps> = ({
       {
         pegawai: pegawaiList,
         cuti: cutiList,
+        dokumen: dokumenList,
         lastUpdated,
       },
       null,

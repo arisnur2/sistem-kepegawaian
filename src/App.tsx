@@ -38,8 +38,11 @@ export default function App() {
     dokumen,
     lastUpdated,
     currentUser,
+    syncedAccountInfo,
+    clearSyncedAccountInfo,
     login,
     logout,
+    registerKaryawan,
     addPegawai,
     updatePegawai,
     deletePegawai,
@@ -101,11 +104,23 @@ export default function App() {
     return (
       <LoginView
         pegawaiList={pegawai}
+        syncedAccountInfo={syncedAccountInfo}
+        onImportJson={importJsonStore}
         onLogin={(uid, pwd) => {
           const res = login(uid, pwd);
           if (res.ok && res.user) {
+            clearSyncedAccountInfo();
             setActiveTab(res.user.roleAkun === 'admin' ? 'ringkasan' : 'data-pegawai');
             showToast(`Berhasil masuk sebagai ${res.user.nama}`);
+          }
+          return res;
+        }}
+        onRegisterKaryawan={(params) => {
+          const res = registerKaryawan(params);
+          if (res.ok && res.user) {
+            clearSyncedAccountInfo();
+            setActiveTab('data-pegawai');
+            showToast(`Akun ${res.user.nama} berhasil didaftarkan dan masuk.`);
           }
           return res;
         }}
@@ -307,6 +322,7 @@ export default function App() {
             <LaporanDukView
               pegawaiList={pegawai}
               cutiList={cuti}
+              dokumenList={dokumen}
               lastUpdated={lastUpdated}
               onImportJson={importJsonStore}
               onResetRequest={() => setConfirmResetOpen(true)}
@@ -332,6 +348,7 @@ export default function App() {
             deleteDiklat(pegawaiId, diklatId);
             showToast('Riwayat diklat telah dihapus.');
           }}
+          onNotify={showToast}
         />
       )}
 
