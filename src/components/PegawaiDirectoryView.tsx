@@ -266,7 +266,17 @@ export const PegawaiDirectoryView: React.FC<PegawaiDirectoryViewProps> = ({
                     >
                       <td className="py-3 pl-5 pr-3">
                         <div className="flex items-center gap-3 min-w-[230px]">
-                          <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center shrink-0">
+                          <div
+                            className={`w-8 h-8 rounded-lg border font-semibold text-xs flex items-center justify-center shrink-0 ${
+                              p.rumpunProfesi === 'Dokter Umum' || p.rumpunProfesi === 'Dokter Gigi'
+                                ? 'bg-teal-50 border-teal-200 text-teal-800'
+                                : p.rumpunProfesi === 'Perawat' || p.rumpunProfesi === 'Bidan'
+                                  ? 'bg-sky-50 border-sky-200 text-sky-800'
+                                  : p.rumpunProfesi === 'Tata Usaha & Penunjang'
+                                    ? 'bg-slate-100 border-slate-200 text-slate-700'
+                                    : 'bg-amber-50 border-amber-200 text-amber-800'
+                            }`}
+                          >
                             {getInisial(p.nama)}
                           </div>
                           <div className="min-w-0">

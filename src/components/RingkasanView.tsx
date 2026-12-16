@@ -1,11 +1,16 @@
 import React, { useMemo } from 'react';
 import {
   AlertTriangle,
+  Archive,
   ArrowRight,
+  Award,
+  BriefcaseMedical,
   CalendarClock,
   CheckCircle2,
+  FileCheck2,
   FolderOpen,
   ShieldAlert,
+  Users,
 } from 'lucide-react';
 import { DokumenPegawai, NavTab, Pegawai, PengajuanCuti } from '../types/kepegawaian';
 import {
@@ -37,13 +42,22 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
 }) => {
   const isAdmin = currentUser.roleAkun === 'admin';
 
+  const todayFormatted = useMemo(() => {
+    return new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
+  }, []);
+
   const stats = useMemo(() => {
     const total = pegawaiList.length;
     const pns = pegawaiList.filter((p) => p.statusKepegawaian === 'PNS').length;
     const pppk = pegawaiList.filter((p) => p.statusKepegawaian === 'PPPK').length;
-    const bludKontrak = pegawaiList.filter(
-      (p) => p.statusKepegawaian === 'BLUD' || p.statusKepegawaian === 'Kontrak Daerah'
-    ).length;
+    const blud = pegawaiList.filter((p) => p.statusKepegawaian === 'BLUD').length;
+    const kontrak = pegawaiList.filter((p) => p.statusKepegawaian === 'Kontrak Daerah').length;
+    const bludKontrak = blud + kontrak;
 
     const legalitasAlerts = pegawaiList
       .map((p) => {
@@ -86,6 +100,8 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
       total,
       pns,
       pppk,
+      blud,
+      kontrak,
       asn: pns + pppk,
       bludKontrak,
       legalitasAlerts,
@@ -104,23 +120,60 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
 
     return (
       <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-2 border-b border-slate-200">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Selamat Datang, {currentUser.nama}
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              {currentUser.jabatan} · {currentUser.unitKerja} · NIP/NRPTT: {currentUser.nip}
-            </p>
+        {/* Personal Hero Banner */}
+        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0F766E] via-[#0D625B] to-[#0B2322] text-white p-6 sm:p-8 border border-[#134E4A]">
+          <svg
+            className="absolute right-0 top-0 w-72 h-72 text-teal-300/10 pointer-events-none"
+            viewBox="0 0 240 240"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="190" cy="40" r="85" stroke="currentColor" strokeWidth="1" />
+            <circle cx="190" cy="40" r="130" stroke="currentColor" strokeWidth="1" />
+          </svg>
+          <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div>
+              <div className="text-xs font-medium text-teal-200/90 tabular-nums">
+                {todayFormatted} · Portal Mandiri Pegawai
+              </div>
+              <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-balance">
+                Selamat Datang, {currentUser.nama}
+              </h1>
+              <p className="mt-1.5 text-sm text-teal-100/85">
+                {currentUser.jabatan} · {currentUser.unitKerja} · NIP/NRPTT{' '}
+                <span className="font-mono">{currentUser.nip}</span>
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('data-pegawai')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-white text-teal-950 rounded-xl hover:bg-teal-50 transition-colors whitespace-nowrap"
+              >
+                <FolderOpen className="w-4 h-4 text-teal-700" />
+                <span>Data Pegawai &amp; Berkas</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('cuti')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-[#134E4A] text-white border border-teal-400/30 rounded-xl hover:bg-[#175F5A] transition-colors whitespace-nowrap"
+              >
+                <CalendarClock className="w-4 h-4 text-teal-200" />
+                <span>Ajukan Cuti / Ijin</span>
+              </button>
+            </div>
           </div>
-          <div className="text-xs text-slate-500 font-mono">
-            User ID: {currentUser.userId}
-          </div>
-        </div>
+        </section>
 
+        {/* 4-column Personal KPI Strip */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <div className="text-xs font-medium text-slate-500">Arsip Dokumen Pribadi</div>
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-medium text-slate-500">Arsip Dokumen Pribadi</div>
+              <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
+                <FolderOpen className="w-4 h-4" />
+              </div>
+            </div>
             <div className="mt-2 text-3xl font-bold text-slate-900 tabular-nums">
               {myDocs.length}
             </div>
@@ -130,14 +183,19 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
                 onClick={() => onNavigate('data-pegawai')}
                 className="text-xs font-medium text-teal-700 hover:text-teal-900 inline-flex items-center gap-1"
               >
-                <span>Buka Data Pegawai &amp; Berkas</span>
+                <span>Kelola Ijazah, KTP &amp; KK</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <div className="text-xs font-medium text-slate-500">Sisa Cuti Tahunan</div>
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-medium text-slate-500">Sisa Cuti Tahunan</div>
+              <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center">
+                <CalendarClock className="w-4 h-4" />
+              </div>
+            </div>
             <div className="mt-2 flex items-baseline justify-between">
               <span className="text-3xl font-bold text-slate-900 tabular-nums">{sisaCuti}</span>
               <span className="text-xs text-slate-500 tabular-nums">
@@ -157,8 +215,13 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <div className="text-xs font-medium text-slate-500">Status STR</div>
-            <div className="mt-2 text-sm font-semibold text-slate-900 tabular-nums">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-medium text-slate-500">Status STR</div>
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                <FileCheck2 className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3 text-sm font-semibold text-slate-900 tabular-nums">
               {str.label}
             </div>
             <div className="mt-3 pt-3 border-t border-slate-100 text-xs font-mono text-slate-500 truncate">
@@ -167,8 +230,13 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <div className="text-xs font-medium text-slate-500">Status SIP</div>
-            <div className="mt-2 text-sm font-semibold text-slate-900 tabular-nums">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-medium text-slate-500">Status SIP</div>
+              <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                <Award className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3 text-sm font-semibold text-slate-900 tabular-nums">
               {sip.label}
             </div>
             <div className="mt-3 pt-3 border-t border-slate-100 text-xs font-mono text-slate-500 truncate">
@@ -188,11 +256,11 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
                 onClick={() => onNavigate('cuti')}
                 className="text-xs font-medium text-teal-700 hover:text-teal-900"
               >
-                Kelola
+                Lihat semua
               </button>
             </div>
             {myCuti.length === 0 ? (
-              <div className="px-5 py-8 text-center text-xs text-slate-500">
+              <div className="px-5 py-10 text-center text-xs text-slate-500">
                 Belum ada riwayat pengajuan cuti atau ijin.
               </div>
             ) : (
@@ -201,7 +269,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
                   <div key={item.id} className="px-5 py-3.5 flex items-center justify-between gap-4">
                     <div>
                       <div className="text-xs font-semibold text-slate-900">
-                        {item.jenisCuti} ({item.kategori})
+                        {item.jenisCuti} · {item.kategori}
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
                         {formatTanggalID(item.tanggalMulai)} – {formatTanggalID(item.tanggalSelesai)} ({item.jumlahHari} hr)
@@ -226,26 +294,33 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
             )}
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
+          <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
             <div>
-              <div className="flex items-center gap-2.5">
-                <FolderOpen className="w-5 h-5 text-teal-700" />
-                <h2 className="text-base font-semibold text-slate-900">
-                  Berkas Kepegawaian Anda
-                </h2>
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+                  <FolderOpen className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">
+                    Kelengkapan Berkas Kepegawaian
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Ijazah, KTP, Kartu Keluarga, SK, STR, dan SIP
+                  </p>
+                </div>
               </div>
-              <p className="mt-2 text-xs text-slate-600 leading-relaxed">
-                Pastikan dokumen Ijazah, KTP, Kartu Keluarga (KK), SK Pengangkatan, STR, dan SIP Anda sudah diunggah pada menu Data Pegawai agar mudah diakses, dicetak, atau diunduh sewaktu-waktu.
+              <p className="mt-4 text-xs text-slate-600 leading-relaxed">
+                Pastikan seluruh berkas penting Anda sudah diunggah pada menu Data Pegawai agar siap dilihat, dicetak, atau diunduh sewaktu-waktu oleh Anda maupun Tata Usaha Puskesmas Kebonagung.
               </p>
             </div>
-            <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
+            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
               <span className="text-xs text-slate-500 tabular-nums">
-                {myDocs.length} dokumen tersimpan
+                <strong className="text-slate-900">{myDocs.length}</strong> dokumen tersimpan
               </span>
               <button
                 type="button"
                 onClick={() => onNavigate('data-pegawai')}
-                className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800"
+                className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors"
               >
                 Buka Data Pegawai
               </button>
@@ -257,28 +332,69 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
   }
 
   const maxRumpunCount = Math.max(1, ...stats.rumpunCounts.map((r) => r.count));
+  const pctPns = stats.total > 0 ? Math.round((stats.pns / stats.total) * 100) : 0;
+  const pctPppk = stats.total > 0 ? Math.round((stats.pppk / stats.total) * 100) : 0;
+  const pctBlud = stats.total > 0 ? Math.round((stats.blud / stats.total) * 100) : 0;
+  const pctKontrak = Math.max(0, 100 - pctPns - pctPppk - pctBlud);
 
   return (
     <div className="space-y-6">
-      {/* Intro summary header */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-2 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Ikhtisar Kepegawaian
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Rekapitulasi sumber daya manusia, legalitas praktik klinis, dan jadwal administrasi UPTD Puskesmas Kebonagung.
-          </p>
-        </div>
-        <div className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-          Data aktif · {stats.total} Personel Terdaftar
-        </div>
-      </div>
+      {/* Executive Welcome Hero Banner */}
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0F766E] via-[#0D625B] to-[#0B2322] text-white p-6 sm:p-8 border border-[#134E4A]">
+        <svg
+          className="absolute right-0 top-0 w-80 h-80 text-teal-300/10 pointer-events-none"
+          viewBox="0 0 240 240"
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle cx="195" cy="45" r="85" stroke="currentColor" strokeWidth="1" />
+          <circle cx="195" cy="45" r="130" stroke="currentColor" strokeWidth="1" />
+          <circle cx="195" cy="45" r="175" stroke="currentColor" strokeWidth="1" />
+        </svg>
 
-      {/* 4-column flat KPI strip */}
+        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div>
+            <div className="text-xs font-medium text-teal-200/90 tabular-nums">
+              {todayFormatted} · UPTD Puskesmas Kebonagung, Kab. Pacitan
+            </div>
+            <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-balance">
+              Ikhtisar Kepegawaian Puskesmas
+            </h1>
+            <p className="mt-1.5 text-sm text-teal-100/85 max-w-2xl">
+              Pantau kekuatan formasi SDM ASN &amp; Non-ASN, kepatuhan legalitas STR/SIP tenaga kesehatan, jadwal KGB, serta pengarsipan berkas karyawan.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('arsip-pegawai')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-white text-teal-950 rounded-xl hover:bg-teal-50 transition-colors whitespace-nowrap"
+            >
+              <Archive className="w-4 h-4 text-teal-700" />
+              <span>Arsip Pegawai ({dokumenList.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('pegawai')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-[#134E4A] text-white border border-teal-400/30 rounded-xl hover:bg-[#175F5A] transition-colors whitespace-nowrap"
+            >
+              <Users className="w-4 h-4 text-teal-200" />
+              <span>Direktori Pegawai</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 4-column KPI strip */}
       <section aria-label="Metrik Utama Kepegawaian" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-slate-500">Total Pegawai Aktif</div>
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-medium text-slate-500">Total Pegawai Aktif</div>
+            <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
+              <Users className="w-4 h-4" />
+            </div>
+          </div>
           <div className="mt-2 flex items-baseline justify-between">
             <span className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
               {stats.total}
@@ -288,12 +404,17 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
             </span>
           </div>
           <div className="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500">
-            Meliputi induk Puskesmas &amp; Pustu/Polindes
+            Induk Puskesmas &amp; Pustu/Polindes
           </div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-slate-500">Aparatur Sipil Negara</div>
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-medium text-slate-500">Aparatur Sipil Negara</div>
+            <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center">
+              <Award className="w-4 h-4" />
+            </div>
+          </div>
           <div className="mt-2 flex items-baseline justify-between">
             <span className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
               {stats.asn}
@@ -308,21 +429,36 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-slate-500">Non-ASN (BLUD &amp; Kontrak)</div>
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-medium text-slate-500">Non-ASN (BLUD &amp; Kontrak)</div>
+            <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+              <BriefcaseMedical className="w-4 h-4" />
+            </div>
+          </div>
           <div className="mt-2 flex items-baseline justify-between">
             <span className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
               {stats.bludKontrak}
             </span>
-            <span className="text-xs text-slate-600">Tenaga Penunjang &amp; Klinis</span>
+            <span className="text-xs text-slate-600">Tenaga Klinis &amp; Penunjang</span>
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500">
-            {pegawaiList.filter((p) => p.statusKepegawaian === 'BLUD').length} BLUD ·{' '}
-            {pegawaiList.filter((p) => p.statusKepegawaian === 'Kontrak Daerah').length} Kontrak
+          <div className="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500 tabular-nums">
+            {stats.blud} BLUD · {stats.kontrak} Kontrak Daerah
           </div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="text-xs font-medium text-slate-500">Peringatan STR &amp; SIP</div>
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-medium text-slate-500">Peringatan STR &amp; SIP</div>
+            <div
+              className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                stats.legalitasAlerts.length > 0
+                  ? 'bg-amber-50 text-amber-700'
+                  : 'bg-emerald-50 text-emerald-700'
+              }`}
+            >
+              <FileCheck2 className="w-4 h-4" />
+            </div>
+          </div>
           <div className="mt-2 flex items-baseline justify-between">
             <span
               className={`text-3xl font-bold tracking-tight tabular-nums ${
@@ -517,43 +653,120 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl">
-          <div className="px-5 py-4 border-b border-slate-100">
-            <h2 className="text-base font-semibold text-slate-900">
-              Distribusi Rumpun Profesi
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Peta kekuatan tenaga medis, paramedis, dan penunjang Puskesmas
-            </p>
+        {/* Right column (5 cols): Komposisi Status & Distribusi Profesi */}
+        <div className="lg:col-span-5 space-y-6">
+          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Proporsi Status Kepegawaian
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Perbandingan formasi ASN dan Non-ASN aktif
+              </p>
+            </div>
+
+            {/* Clean proportional segmented bar */}
+            <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex">
+              {stats.pns > 0 && (
+                <div
+                  className="h-full bg-teal-700"
+                  style={{ width: `${pctPns}%` }}
+                  title={`PNS: ${stats.pns}`}
+                />
+              )}
+              {stats.pppk > 0 && (
+                <div
+                  className="h-full bg-teal-500"
+                  style={{ width: `${pctPppk}%` }}
+                  title={`PPPK: ${stats.pppk}`}
+                />
+              )}
+              {stats.blud > 0 && (
+                <div
+                  className="h-full bg-sky-600"
+                  style={{ width: `${pctBlud}%` }}
+                  title={`BLUD: ${stats.blud}`}
+                />
+              )}
+              {stats.kontrak > 0 && (
+                <div
+                  className="h-full bg-slate-400"
+                  style={{ width: `${pctKontrak}%` }}
+                  title={`Kontrak Daerah: ${stats.kontrak}`}
+                />
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs pt-1 tabular-nums">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <span className="flex items-center gap-2 text-slate-700">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-teal-700 shrink-0" />
+                  <span>PNS</span>
+                </span>
+                <span className="font-mono font-semibold text-slate-900">{stats.pns}</span>
+              </div>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <span className="flex items-center gap-2 text-slate-700">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-teal-500 shrink-0" />
+                  <span>PPPK</span>
+                </span>
+                <span className="font-mono font-semibold text-slate-900">{stats.pppk}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-2 text-slate-700">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-sky-600 shrink-0" />
+                  <span>BLUD</span>
+                </span>
+                <span className="font-mono font-semibold text-slate-900">{stats.blud}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-2 text-slate-700">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-slate-400 shrink-0" />
+                  <span>Kontrak</span>
+                </span>
+                <span className="font-mono font-semibold text-slate-900">{stats.kontrak}</span>
+              </div>
+            </div>
           </div>
 
-          <div className="p-5 space-y-4">
-            {stats.rumpunCounts.map(({ rumpun, count }) => {
-              const pct = Math.round((count / maxRumpunCount) * 100);
-              return (
-                <div key={rumpun} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-700">{rumpun}</span>
-                    <span className="font-mono tabular-nums text-slate-900 font-semibold">
-                      {count} org
-                    </span>
-                  </div>
-                  <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-teal-700 rounded-full transition-all duration-300"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
+          <div className="bg-white border border-slate-200 rounded-xl">
+            <div className="px-5 py-4 border-b border-slate-100">
+              <h2 className="text-base font-semibold text-slate-900">
+                Distribusi Rumpun Profesi
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Peta kekuatan tenaga medis, paramedis, dan penunjang
+              </p>
+            </div>
 
-            <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-              <span>Rasio Tenaga Klinis vs Non-Klinis</span>
-              <span className="font-mono tabular-nums font-medium text-slate-800">
-                {pegawaiList.filter((p) => p.wajibStrSip).length} :{' '}
-                {pegawaiList.filter((p) => !p.wajibStrSip).length}
-              </span>
+            <div className="p-5 space-y-3.5">
+              {stats.rumpunCounts.map(({ rumpun, count }) => {
+                const pct = Math.round((count / maxRumpunCount) * 100);
+                return (
+                  <div key={rumpun} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700">{rumpun}</span>
+                      <span className="font-mono tabular-nums text-slate-900 font-semibold">
+                        {count} org
+                      </span>
+                    </div>
+                    <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-teal-700 rounded-full transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+
+              <div className="pt-3.5 mt-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span>Rasio Tenaga Klinis vs Non-Klinis</span>
+                <span className="font-mono tabular-nums font-medium text-slate-800">
+                  {pegawaiList.filter((p) => p.wajibStrSip).length} :{' '}
+                  {pegawaiList.filter((p) => !p.wajibStrSip).length}
+                </span>
+              </div>
             </div>
           </div>
         </div>

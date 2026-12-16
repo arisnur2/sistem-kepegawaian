@@ -312,7 +312,7 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
                   required
                   value={userId}
                   onChange={(e) => setUserId(e.target.value)}
-                  placeholder="Contoh: budi.perawat"
+                  placeholder="Contoh: budi.perawat atau email"
                   className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
               </div>

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Archive,
   CalendarClock,
   FileCheck2,
   FileSpreadsheet,
@@ -19,6 +20,7 @@ interface SidebarProps {
   onLogout: () => void;
   alertLegalitasCount: number;
   pendingCutiCount: number;
+  totalDokumenCount: number;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -32,6 +34,7 @@ const NAV_ITEMS: {
 }[] = [
   { id: 'ringkasan', label: 'Ringkasan', karyawanLabel: 'Ringkasan Saya', icon: LayoutDashboard },
   { id: 'data-pegawai', label: 'Data Pegawai', icon: FolderOpen },
+  { id: 'arsip-pegawai', label: 'Arsip Pegawai', adminOnly: true, icon: Archive },
   { id: 'pegawai', label: 'Direktori Pegawai', adminOnly: true, icon: Users },
   { id: 'str-sip', label: 'Pemantauan STR & SIP', icon: FileCheck2 },
   { id: 'cuti', label: 'Cuti & Ijin', icon: CalendarClock },
@@ -45,6 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onLogout,
   alertLegalitasCount,
   pendingCutiCount,
+  totalDokumenCount,
   mobileOpen,
   onCloseMobile,
 }) => {
@@ -52,37 +56,38 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
 
   const renderContent = () => (
-    <div className="flex h-full flex-col justify-between bg-white border-r border-slate-200">
+    <div className="flex h-full flex-col justify-between bg-[#0B2322] text-slate-100 border-r border-[#173B39]">
       <div>
-        <div className="flex items-center justify-between px-5 py-5 border-b border-slate-100">
+        <div className="flex items-center justify-between px-5 py-5 border-b border-[#173B39]">
           <div className="flex items-center gap-3 min-w-0">
             <svg
-              width="36"
-              height="36"
-              viewBox="0 0 36 36"
+              width="38"
+              height="38"
+              viewBox="0 0 38 38"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
               aria-hidden="true"
               className="shrink-0"
             >
-              <rect width="36" height="36" rx="8" fill="#0F766E" />
+              <rect width="38" height="38" rx="9" fill="#0F766E" />
+              <rect x="0.75" y="0.75" width="36.5" height="36.5" rx="8.25" stroke="#2DD4BF" strokeOpacity="0.35" strokeWidth="1.5" />
               <path
-                d="M18 8.5C12.753 8.5 8.5 12.753 8.5 18C8.5 23.247 12.753 27.5 18 27.5C23.247 27.5 27.5 23.247 27.5 18C27.5 12.753 23.247 8.5 18 8.5Z"
-                stroke="#CCFBF1"
-                strokeWidth="1.5"
+                d="M19 9.5C13.753 9.5 9.5 13.753 9.5 19C9.5 24.247 13.753 28.5 19 28.5C24.247 28.5 28.5 24.247 28.5 19C28.5 13.753 24.247 9.5 19 9.5Z"
+                stroke="#99F6E4"
+                strokeWidth="1.4"
               />
               <path
-                d="M18 12.5V23.5M12.5 18H23.5"
+                d="M19 13.5V24.5M13.5 19H24.5"
                 stroke="#FFFFFF"
-                strokeWidth="2.4"
+                strokeWidth="2.5"
                 strokeLinecap="round"
               />
             </svg>
             <div className="min-w-0">
-              <div className="text-sm font-bold tracking-tight text-slate-900 truncate font-display">
+              <div className="text-sm font-bold tracking-tight text-white truncate font-display">
                 Puskesmas Kebonagung
               </div>
-              <div className="text-xs text-slate-500 truncate">
+              <div className="text-xs text-teal-200/75 truncate tracking-wide">
                 Dinkes Kab. Pacitan
               </div>
             </div>
@@ -90,14 +95,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={onCloseMobile}
-            className="lg:hidden p-1.5 text-slate-500 hover:text-slate-900 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+            className="lg:hidden p-1.5 text-teal-200/80 hover:text-white rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
             aria-label="Tutup menu navigasi"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <nav className="px-3 py-4 space-y-1" aria-label="Navigasi Utama">
+        <nav className="px-3 py-5 space-y-1" aria-label="Navigasi Utama">
           {visibleItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -107,7 +112,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ? alertLegalitasCount
                 : item.id === 'cuti'
                   ? pendingCutiCount
-                  : 0;
+                  : item.id === 'arsip-pegawai'
+                    ? totalDokumenCount
+                    : 0;
 
             return (
               <button
@@ -117,26 +124,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onSelectTab(item.id);
                   onCloseMobile();
                 }}
-                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 ${
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 text-sm rounded-lg transition-all duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${
                   isActive
-                    ? 'bg-teal-50 text-teal-900 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'bg-[#134E4A] text-white font-semibold shadow-sm'
+                    : 'text-teal-100/80 font-medium hover:bg-[#123331] hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-teal-700' : 'text-slate-400'
+                      isActive ? 'text-teal-300' : 'text-teal-300/60'
                     }`}
                   />
-                  <span className="truncate">{label}</span>
+                  <span className="truncate tracking-[0.01em]">{label}</span>
                 </span>
                 {count > 0 && (
                   <span
                     className={`text-xs font-mono tabular-nums shrink-0 ${
                       item.id === 'str-sip'
-                        ? 'text-amber-700 font-semibold'
-                        : 'text-slate-500 font-medium'
+                        ? 'text-amber-300 font-semibold'
+                        : isActive
+                          ? 'text-teal-200 font-semibold'
+                          : 'text-teal-200/70 font-medium'
                     }`}
                   >
                     {count}
@@ -149,16 +158,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Logged-in Account & Logout */}
-      <div className="p-4 border-t border-slate-100 space-y-3">
+      <div className="p-4 border-t border-[#173B39] bg-[#091D1C] space-y-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 font-bold text-xs flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#134E4A] border border-teal-500/30 text-teal-100 font-bold text-xs flex items-center justify-center shrink-0">
             {getInisial(currentUser.nama)}
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-slate-900 truncate">
+            <div className="text-xs font-semibold text-white truncate tracking-[0.01em]">
               {currentUser.nama}
             </div>
-            <div className="text-xs text-slate-500 truncate font-mono">
+            <div className="text-xs text-teal-200/70 truncate font-mono">
               {currentUser.userId} · {isAdmin ? 'Admin' : 'Karyawan'}
             </div>
           </div>
@@ -167,13 +176,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onLogout}
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 hover:text-slate-900 transition-colors"
+          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-teal-100 bg-[#123331] border border-[#1E4A47] rounded-lg hover:bg-[#17423F] hover:text-white transition-colors"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>Keluar Akun</span>
         </button>
 
-        <div className="text-[11px] text-slate-400 leading-snug pt-1">
+        <div className="text-[11px] text-teal-200/50 leading-snug pt-0.5">
           Jl. Raya Pacitan–Lorok KM 14, Kebonagung
         </div>
       </div>
@@ -182,18 +191,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      <aside className="hidden lg:block w-[264px] shrink-0 no-print">
+      <aside className="hidden lg:block w-[268px] shrink-0 no-print">
         <div className="sticky top-0 h-screen">{renderContent()}</div>
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex no-print">
           <div
-            className="fixed inset-0 bg-slate-900/40"
+            className="fixed inset-0 bg-slate-950/60"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative w-[272px] max-w-[85vw] h-full bg-white shadow-xl">
+          <div className="relative w-[276px] max-w-[85vw] h-full shadow-2xl">
             {renderContent()}
           </div>
         </div>

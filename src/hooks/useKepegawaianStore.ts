@@ -74,13 +74,17 @@ export function useKepegawaianStore() {
   const [store, setStore] = useState<KepegawaianDataStore>(loadInitialStore);
   const [sessionPegawaiId, setSessionPegawaiId] = useState<string | null>(loadSessionPegawaiId);
 
-  useEffect(() => {
+  const persistNow = useCallback((next: KepegawaianDataStore) => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch (error) {
       console.error('Gagal menyimpan data ke localStorage:', error);
     }
-  }, [store]);
+  }, []);
+
+  useEffect(() => {
+    persistNow(store);
+  }, [store, persistNow]);
 
   useEffect(() => {
     try {
@@ -98,15 +102,29 @@ export function useKepegawaianStore() {
     store.pegawai.find((p) => p.id === sessionPegawaiId) ?? null;
 
   const login = useCallback(
-    (userId: string, password: string): { ok: boolean; user?: Pegawai; error?: string } => {
-      const normalized = userId.trim().toLowerCase();
-      const matched = store.pegawai.find(
-        (p) => p.userId.toLowerCase() === normalized && p.password === password
-      );
+    (identifier: string, password: string): { ok: boolean; user?: Pegawai; error?: string } => {
+      const normalized = identifier.trim().toLowerCase();
+      const normalizedCompact = normalized.replace(/\s+/g, '');
+      const cleanPassword = password.trim();
+
+      const matched = store.pegawai.find((p) => {
+        const matchUserId = p.userId.trim().toLowerCase() === normalized;
+        const matchEmail = Boolean(p.email) && p.email.trim().toLowerCase() === normalized;
+        const matchNip =
+          Boolean(p.nip) && p.nip.trim().toLowerCase().replace(/\s+/g, '') === normalizedCompact;
+        const matchPassword = p.password.trim() === cleanPassword;
+        return (matchUserId || matchEmail || matchNip) && matchPassword;
+      });
+
       if (!matched) {
-        return { ok: false, error: 'User ID atau Password tidak sesuai.' };
+        return { ok: false, error: 'User ID / Email / NIP atau Password tidak sesuai.' };
       }
       setSessionPegawaiId(matched.id);
+      try {
+        localStorage.setItem(SESSION_KEY, matched.id);
+      } catch {
+        // ignore storage quota errors
+      }
       return { ok: true, user: matched };
     },
     [store.pegawai]
@@ -116,29 +134,43 @@ export function useKepegawaianStore() {
     setSessionPegawaiId(null);
   }, []);
 
-  const addPegawai = useCallback((data: Omit<Pegawai, 'id' | 'updatedAt'>) => {
-    const newPegawai: Pegawai = {
-      ...data,
-      id: `peg-${Date.now().toString(36)}`,
-      updatedAt: new Date().toISOString(),
-    };
-    setStore((prev) => ({
-      ...prev,
-      pegawai: [newPegawai, ...prev.pegawai],
-      lastUpdated: new Date().toISOString(),
-    }));
-    return newPegawai;
-  }, []);
+  const addPegawai = useCallback(
+    (data: Omit<Pegawai, 'id' | 'updatedAt'>) => {
+      const newPegawai: Pegawai = {
+        ...data,
+        id: `peg-${Date.now().toString(36)}`,
+        updatedAt: new Date().toISOString(),
+      };
+      setStore((prev) => {
+        const next: KepegawaianDataStore = {
+          ...prev,
+          pegawai: [newPegawai, ...prev.pegawai],
+          lastUpdated: new Date().toISOString(),
+        };
+        persistNow(next);
+        return next;
+      });
+      return newPegawai;
+    },
+    [persistNow]
+  );
 
-  const updatePegawai = useCallback((id: string, updates: Partial<Pegawai>) => {
-    setStore((prev) => ({
-      ...prev,
-      pegawai: prev.pegawai.map((p) =>
-        p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p
-      ),
-      lastUpdated: new Date().toISOString(),
-    }));
-  }, []);
+  const updatePegawai = useCallback(
+    (id: string, updates: Partial<Pegawai>) => {
+      setStore((prev) => {
+        const next: KepegawaianDataStore = {
+          ...prev,
+          pegawai: prev.pegawai.map((p) =>
+            p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p
+          ),
+          lastUpdated: new Date().toISOString(),
+        };
+        persistNow(next);
+        return next;
+      });
+    },
+    [persistNow]
+  );
 
   const deletePegawai = useCallback((id: string) => {
     setStore((prev) => {

@@ -144,6 +144,7 @@ export type LegalitasStatus =
 export type NavTab =
   | 'ringkasan'
   | 'data-pegawai'
+  | 'arsip-pegawai'
   | 'pegawai'
   | 'str-sip'
   | 'cuti'

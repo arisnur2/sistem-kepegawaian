@@ -5,6 +5,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, FolderOpen, Menu, UserPlus } from 'lucide-react';
+import { ArsipPegawaiView } from './components/ArsipPegawaiView';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CutiView } from './components/CutiView';
 import { DataPegawaiView } from './components/DataPegawaiView';
@@ -23,6 +24,7 @@ import { getOverallLegalitasStatus } from './utils/kepegawaianUtils';
 const TAB_TITLES: Record<NavTab, string> = {
   ringkasan: 'Ringkasan Kepegawaian',
   'data-pegawai': 'Data Pegawai & Arsip Dokumen',
+  'arsip-pegawai': 'Arsip Pegawai (Semua Dokumen)',
   pegawai: 'Direktori Induk Pegawai',
   'str-sip': 'Pemantauan STR & SIP',
   cuti: 'Cuti & Ijin',
@@ -158,7 +160,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex bg-[#F3F6F6] text-slate-900">
       <Sidebar
         currentUser={currentUser}
         activeTab={activeTab}
@@ -169,6 +171,7 @@ export default function App() {
         }}
         alertLegalitasCount={alertLegalitasCount}
         pendingCutiCount={pendingCutiCount}
+        totalDokumenCount={dokumen.length}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -243,6 +246,16 @@ export default function App() {
               dokumenList={dokumen}
               onUploadDokumen={uploadDokumen}
               onDeleteDokumen={deleteDokumen}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'arsip-pegawai' && isAdmin && (
+            <ArsipPegawaiView
+              pegawaiList={pegawai}
+              dokumenList={dokumen}
+              onDeleteDokumen={deleteDokumen}
+              onSelectPegawai={(p) => setSelectedPegawaiId(p.id)}
               onNotify={showToast}
             />
           )}
