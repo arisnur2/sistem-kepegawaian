@@ -11,7 +11,11 @@ import {
   X,
 } from 'lucide-react';
 import { DokumenPegawai, KategoriDokumen, Pegawai } from '../types/kepegawaian';
-import { getDocumentFile } from '../utils/documentStorage';
+import {
+  downloadDocumentFile,
+  getDocumentPreviewUrl,
+  printDocumentFile,
+} from '../utils/documentActions';
 import {
   formatFileSize,
   formatTanggalID,
@@ -121,8 +125,9 @@ export const DataPegawaiView: React.FC<DataPegawaiViewProps> = ({
       });
       setUploadModalOpen(false);
       onNotify(`Dokumen ${kategori} berhasil diunggah.`);
-    } catch {
-      onNotify('Gagal mengunggah dokumen ke penyimpanan peramban.', true);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah dokumen ke penyimpanan.';
+      onNotify(msg, true);
     } finally {
       setIsUploading(false);
     }
@@ -130,12 +135,11 @@ export const DataPegawaiView: React.FC<DataPegawaiViewProps> = ({
 
   const handleViewDocument = async (doc: DokumenPegawai) => {
     try {
-      const record = await getDocumentFile(doc.id);
-      if (!record) {
-        onNotify('Berkas fisik tidak ditemukan di penyimpanan lokal.', true);
+      const url = await getDocumentPreviewUrl(doc);
+      if (!url) {
+        onNotify('Berkas fisik tidak ditemukan di penyimpanan.', true);
         return;
       }
-      const url = URL.createObjectURL(record.blob);
       setPreviewState({ doc, url });
     } catch {
       onNotify('Gagal membuka pratinjau dokumen.', true);
@@ -151,19 +155,11 @@ export const DataPegawaiView: React.FC<DataPegawaiViewProps> = ({
 
   const handleDownloadDocument = async (doc: DokumenPegawai) => {
     try {
-      const record = await getDocumentFile(doc.id);
-      if (!record) {
-        onNotify('Berkas fisik tidak ditemukan di penyimpanan lokal.', true);
+      const ok = await downloadDocumentFile(doc);
+      if (!ok) {
+        onNotify('Berkas fisik tidak ditemukan di penyimpanan.', true);
         return;
       }
-      const url = URL.createObjectURL(record.blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = doc.fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
       onNotify(`Mengunduh ${doc.fileName}...`);
     } catch {
       onNotify('Gagal mengunduh berkas dokumen.', true);
@@ -172,67 +168,12 @@ export const DataPegawaiView: React.FC<DataPegawaiViewProps> = ({
 
   const handlePrintDocument = async (doc: DokumenPegawai) => {
     try {
-      const record = await getDocumentFile(doc.id);
-      if (!record) {
-        onNotify('Berkas fisik tidak ditemukan di penyimpanan lokal.', true);
-        return;
-      }
-      const blobUrl = URL.createObjectURL(record.blob);
-      const printFrame = document.createElement('iframe');
-      printFrame.style.position = 'fixed';
-      printFrame.style.right = '0';
-      printFrame.style.bottom = '0';
-      printFrame.style.width = '0';
-      printFrame.style.height = '0';
-      printFrame.style.border = '0';
-      document.body.appendChild(printFrame);
-
-      const cleanup = () => {
-        setTimeout(() => {
-          URL.revokeObjectURL(blobUrl);
-          if (printFrame.parentNode) {
-            printFrame.parentNode.removeChild(printFrame);
-          }
-        }, 1500);
-      };
-
-      if (doc.mimeType.startsWith('image/')) {
-        const frameDoc = printFrame.contentDocument ?? printFrame.contentWindow?.document;
-        if (frameDoc) {
-          frameDoc.open();
-          frameDoc.write(`
-            <!doctype html>
-            <html>
-              <head>
-                <title>Cetak ${doc.namaDokumen}</title>
-                <style>
-                  body { margin: 24px; font-family: sans-serif; color: #0f172a; }
-                  .meta { font-size: 12px; margin-bottom: 16px; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px; }
-                  img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-                </style>
-              </head>
-              <body>
-                <div class="meta">
-                  <strong>${doc.namaDokumen}</strong> (${doc.kategori}) — ${activePegawai.nama} (NIP: ${activePegawai.nip})
-                </div>
-                <img src="${blobUrl}" onload="window.focus(); window.print();" />
-              </body>
-            </html>
-          `);
-          frameDoc.close();
-          cleanup();
-        }
-      } else {
-        printFrame.onload = () => {
-          try {
-            printFrame.contentWindow?.focus();
-            printFrame.contentWindow?.print();
-          } catch {
-            onNotify('Pratinjau cetak dibuka. Gunakan tombol Unduh jika peramban memblokir cetak PDF.', true);
-          }
-          cleanup();
-        };
-        printFrame.src = blobUrl;
+      const ownerLabel = `${activePegawai.nama} (NIP: ${activePegawai.nip})`;
+      const result = await printDocumentFile(doc, ownerLabel);
+      if (result === 'missing') {
+        onNotify('Berkas fisik tidak ditemukan di penyimpanan.', true);
+      } else if (result === 'blocked') {
+        onNotify('Pratinjau cetak dibuka. Gunakan tombol Unduh jika peramban memblokir cetak PDF.', true);
       }
     } catch {
       onNotify('Gagal menyiapkan dokumen untuk dicetak.', true);
@@ -406,7 +347,7 @@ export const DataPegawaiView: React.FC<DataPegawaiViewProps> = ({
               Arsip Berkas Digital ({employeeDocs.length})
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Format yang didukung: PDF, JPG, PNG, WebP (maks. 10 MB per berkas)
+              Format yang didukung: PDF (maks. 4,5 MB) &amp; Foto JPG/PNG/WebP (kompresi otomatis)
             </p>
           </div>
           <select

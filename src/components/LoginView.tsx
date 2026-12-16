@@ -15,24 +15,32 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
+import { StorageMode } from '../hooks/useKepegawaianStore';
 import { Pegawai, StatusKepegawaian, UnitKerja } from '../types/kepegawaian';
 import { STATUS_KEPEGAWAIAN_OPTIONS, UNIT_KERJA_OPTIONS } from '../utils/kepegawaianUtils';
 
 interface LoginViewProps {
+  storageMode: StorageMode;
   pegawaiList: Pegawai[];
   syncedAccountInfo?: { nama: string; userId: string } | null;
-  onImportJson?: (raw: string) => { ok: boolean; error?: string; count?: number };
-  onLogin: (userId: string, password: string) => { ok: boolean; error?: string };
+  onImportJson?: (
+    raw: string
+  ) => Promise<{ ok: boolean; error?: string; count?: number }> | { ok: boolean; error?: string; count?: number };
+  onLogin: (
+    userId: string,
+    password: string
+  ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
   onRegisterKaryawan: (params: {
     nama: string;
     nipAtauNik: string;
     password: string;
     unitKerja: UnitKerja;
     statusKepegawaian: StatusKepegawaian;
-  }) => { ok: boolean; error?: string };
+  }) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({
+  storageMode,
   pegawaiList,
   syncedAccountInfo,
   onImportJson,
@@ -52,6 +60,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [showDirectory, setShowDirectory] = useState(true);
@@ -72,9 +81,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
     const file = e.target.files?.[0];
     if (!file || !onImportJson) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const text = typeof reader.result === 'string' ? reader.result : '';
-      const result = onImportJson(text);
+      const result = await onImportJson(text);
       if (result.ok) {
         setError(null);
         setSyncNotice(
@@ -89,16 +98,21 @@ export const LoginView: React.FC<LoginViewProps> = ({
     e.target.value = '';
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const res = onLogin(userId, password);
-    if (!res.ok) {
-      setError(res.error ?? 'Gagal masuk. Periksa User ID / NIP / NIK dan Password Anda.');
+    setIsSubmitting(true);
+    try {
+      const res = await onLogin(userId, password);
+      if (!res.ok) {
+        setError(res.error ?? 'Gagal masuk. Periksa User ID / NIP / NIK dan Password Anda.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSyncNotice(null);
@@ -106,15 +120,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
       setError('Konfirmasi password tidak sama dengan password.');
       return;
     }
-    const res = onRegisterKaryawan({
-      nama: regNama,
-      nipAtauNik: regNipNik,
-      password: regPassword,
-      unitKerja: regUnitKerja,
-      statusKepegawaian: regStatus,
-    });
-    if (!res.ok) {
-      setError(res.error ?? 'Gagal mendaftarkan akun karyawan.');
+    setIsSubmitting(true);
+    try {
+      const res = await onRegisterKaryawan({
+        nama: regNama,
+        nipAtauNik: regNipNik,
+        password: regPassword,
+        unitKerja: regUnitKerja,
+        statusKepegawaian: regStatus,
+      });
+      if (!res.ok) {
+        setError(res.error ?? 'Gagal mendaftarkan akun karyawan.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -207,7 +226,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
           <div className="relative mt-8 pt-4 border-t border-[#173B39] flex items-center justify-between text-xs text-teal-200/70">
             <span>Jl. Raya Pacitan–Lorok KM 14, Kebonagung</span>
-            <span className="font-mono tabular-nums">{pegawaiList.length} Akun</span>
+            <span className="font-mono tabular-nums">
+              {storageMode === 'd1'
+                ? 'Sinkronisasi Cloud D1'
+                : storageMode === 'checking'
+                  ? 'Memeriksa Koneksi...'
+                  : `${pegawaiList.length} Akun Lokal`}
+            </span>
           </div>
         </div>
 
@@ -340,10 +365,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
                   <button
                     type="submit"
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-teal-700 rounded-xl hover:bg-teal-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                    disabled={isSubmitting || storageMode === 'checking'}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-teal-700 rounded-xl hover:bg-teal-800 disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
                   >
                     <LogIn className="w-4 h-4" />
-                    <span>Masuk ke Aplikasi</span>
+                    <span>{isSubmitting ? 'Memeriksa Akun...' : 'Masuk ke Aplikasi'}</span>
                   </button>
                 </form>
               </>
@@ -496,92 +522,113 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
                   <button
                     type="submit"
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-teal-700 rounded-xl hover:bg-teal-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+                    disabled={isSubmitting || storageMode === 'checking'}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-teal-700 rounded-xl hover:bg-teal-800 disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
                   >
                     <UserPlus className="w-4 h-4" />
-                    <span>Daftar &amp; Masuk ke Aplikasi</span>
+                    <span>
+                      {isSubmitting ? 'Mendaftarkan Akun...' : 'Daftar & Masuk ke Aplikasi'}
+                    </span>
                   </button>
                 </form>
               </>
             )}
           </div>
 
-          {/* Quick Account Reference Card */}
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setShowDirectory((prev) => !prev)}
-              className="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0" />
-                <div>
-                  <div className="text-xs font-semibold text-slate-900">
-                    Daftar Akun Pegawai Terdaftar
+          {storageMode === 'd1' ? (
+            <div className="bg-white border border-slate-200 rounded-2xl p-5">
+              <div className="flex items-start gap-3">
+                <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+                <div className="text-xs text-slate-600 space-y-1.5 leading-relaxed">
+                  <div className="font-semibold text-slate-900">
+                    Terhubung ke Database Cloud Puskesmas (Cloudflare D1)
                   </div>
-                  <div className="text-xs text-slate-500">
-                    Klik baris untuk mengisi User ID &amp; Password otomatis
-                  </div>
+                  <p>
+                    Data pegawai, arsip dokumen (Ijazah, KTP, KK), serta pengajuan cuti &amp; ijin otomatis tersinkronisasi antara laptop Admin dan HP seluruh karyawan.
+                  </p>
+                  <p className="text-slate-500">
+                    Belum punya akun? Buka tab <span className="font-semibold text-teal-800">Daftar Karyawan</span> di atas lalu daftar memakai NIP atau NIK Anda.
+                  </p>
                 </div>
               </div>
-              {showDirectory ? (
-                <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+            </div>
+          ) : (
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowDirectory((prev) => !prev)}
+                className="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 transition-colors"
+              >
+                <div className="flex items-center gap-2.5">
+                  <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0" />
+                  <div>
+                    <div className="text-xs font-semibold text-slate-900">
+                      Daftar Akun Pegawai (Mode Pratinjau Lokal)
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      Klik baris untuk mengisi User ID &amp; Password otomatis
+                    </div>
+                  </div>
+                </div>
+                {showDirectory ? (
+                  <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                )}
+              </button>
+
+              {showDirectory && (
+                <div className="border-t border-slate-100 overflow-y-auto max-h-[210px] divide-y divide-slate-100">
+                  {pegawaiList.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => handleQuickFill(p)}
+                      className="w-full px-5 py-2.5 text-left hover:bg-teal-50/60 transition-colors flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 truncate">
+                          {p.nama}
+                        </div>
+                        <div className="text-xs text-slate-500 truncate">
+                          {p.jabatan} · {p.roleAkun === 'admin' ? 'Admin TU' : 'Karyawan'}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 font-mono text-xs tabular-nums">
+                        <div className="text-teal-800 font-semibold">{p.userId}</div>
+                        <div className="text-slate-400">{p.password}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
               )}
-            </button>
 
-            {showDirectory && (
-              <div className="border-t border-slate-100 overflow-y-auto max-h-[210px] divide-y divide-slate-100">
-                {pegawaiList.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => handleQuickFill(p)}
-                    className="w-full px-5 py-2.5 text-left hover:bg-teal-50/60 transition-colors flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-slate-900 truncate">
-                        {p.nama}
-                      </div>
-                      <div className="text-xs text-slate-500 truncate">
-                        {p.jabatan} · {p.roleAkun === 'admin' ? 'Admin TU' : 'Karyawan'}
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0 font-mono text-xs tabular-nums">
-                      <div className="text-teal-800 font-semibold">{p.userId}</div>
-                      <div className="text-slate-400">{p.password}</div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {onImportJson && (
-              <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-slate-600">
-                  Akun baru dibuat di perangkat lain?
-                </span>
-                <div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={handleImportFile}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-teal-800 bg-white border border-slate-200 rounded-lg hover:bg-teal-50 transition-colors"
-                  >
-                    <FileUp className="w-3.5 h-3.5" />
-                    <span>Pulihkan Cadangan JSON</span>
-                  </button>
+              {onImportJson && (
+                <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-slate-600">
+                    Akun baru dibuat di perangkat lain?
+                  </span>
+                  <div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="application/json,.json"
+                      onChange={handleImportFile}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-teal-800 bg-white border border-slate-200 rounded-lg hover:bg-teal-50 transition-colors"
+                    >
+                      <FileUp className="w-3.5 h-3.5" />
+                      <span>Pulihkan Cadangan JSON</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

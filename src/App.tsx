@@ -33,6 +33,7 @@ const TAB_TITLES: Record<NavTab, string> = {
 
 export default function App() {
   const {
+    storageMode,
     pegawai,
     cuti,
     dokumen,
@@ -103,11 +104,12 @@ export default function App() {
   if (!currentUser) {
     return (
       <LoginView
+        storageMode={storageMode}
         pegawaiList={pegawai}
         syncedAccountInfo={syncedAccountInfo}
-        onImportJson={importJsonStore}
-        onLogin={(uid, pwd) => {
-          const res = login(uid, pwd);
+        onImportJson={storageMode === 'local' ? importJsonStore : undefined}
+        onLogin={async (uid, pwd) => {
+          const res = await login(uid, pwd);
           if (res.ok && res.user) {
             clearSyncedAccountInfo();
             setActiveTab(res.user.roleAkun === 'admin' ? 'ringkasan' : 'data-pegawai');
@@ -115,8 +117,8 @@ export default function App() {
           }
           return res;
         }}
-        onRegisterKaryawan={(params) => {
-          const res = registerKaryawan(params);
+        onRegisterKaryawan={async (params) => {
+          const res = await registerKaryawan(params);
           if (res.ok && res.user) {
             clearSyncedAccountInfo();
             setActiveTab('data-pegawai');
@@ -140,38 +142,50 @@ export default function App() {
     setFormModalOpen(true);
   };
 
-  const handleSavePegawai = (
+  const handleSavePegawai = async (
     data: Omit<Pegawai, 'id' | 'updatedAt'>,
     editingId?: string
   ) => {
-    if (editingId) {
-      updatePegawai(editingId, data);
-      showToast(`Data ${data.nama} berhasil diperbarui.`);
-    } else {
-      const created = addPegawai(data);
-      setSelectedPegawaiId(created.id);
-      showToast(`Pegawai baru ${data.nama} berhasil ditambahkan.`);
+    try {
+      if (editingId) {
+        await updatePegawai(editingId, data);
+        showToast(`Data ${data.nama} berhasil diperbarui.`);
+      } else {
+        const created = await addPegawai(data);
+        setSelectedPegawaiId(created.id);
+        showToast(`Pegawai baru ${data.nama} berhasil ditambahkan.`);
+      }
+      setFormModalOpen(false);
+      setEditingPegawai(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menyimpan data pegawai.', true);
     }
-    setFormModalOpen(false);
-    setEditingPegawai(null);
   };
 
-  const handleConfirmDeletePegawai = () => {
+  const handleConfirmDeletePegawai = async () => {
     if (!deleteTarget) return;
     const deletedName = deleteTarget.nama;
-    deletePegawai(deleteTarget.id);
-    if (selectedPegawaiId === deleteTarget.id) {
-      setSelectedPegawaiId(null);
+    try {
+      await deletePegawai(deleteTarget.id);
+      if (selectedPegawaiId === deleteTarget.id) {
+        setSelectedPegawaiId(null);
+      }
+      setDeleteTarget(null);
+      showToast(`Data ${deletedName} telah dihapus.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menghapus data pegawai.', true);
     }
-    setDeleteTarget(null);
-    showToast(`Data ${deletedName} telah dihapus.`);
   };
 
-  const handleConfirmReset = () => {
-    resetToSeed();
-    setSelectedPegawaiId(null);
-    setConfirmResetOpen(false);
-    showToast('Basis data berhasil disetel ulang ke data awal Puskesmas Kebonagung.');
+  const handleConfirmReset = async () => {
+    try {
+      await resetToSeed();
+      setSelectedPegawaiId(null);
+      setConfirmResetOpen(false);
+      showToast('Basis data berhasil disetel ulang ke data awal Puskesmas Kebonagung.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menyetel ulang basis data.', true);
+    }
   };
 
   return (
@@ -182,7 +196,7 @@ export default function App() {
         onSelectTab={setActiveTab}
         onLogout={() => {
           setSelectedPegawaiId(null);
-          logout();
+          void logout();
         }}
         alertLegalitasCount={alertLegalitasCount}
         pendingCutiCount={pendingCutiCount}
@@ -288,9 +302,13 @@ export default function App() {
             <StrSipMonitorView
               currentUser={currentUser}
               pegawaiList={pegawai}
-              onUpdatePegawai={(id, updates) => {
-                updatePegawai(id, updates);
-                showToast('Masa berlaku STR / SIP berhasil diperbarui.');
+              onUpdatePegawai={async (id, updates) => {
+                try {
+                  await updatePegawai(id, updates);
+                  showToast('Masa berlaku STR / SIP berhasil diperbarui.');
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Gagal memperbarui STR / SIP.', true);
+                }
               }}
               onSelectPegawai={(p) => {
                 if (isAdmin) setSelectedPegawaiId(p.id);
@@ -303,17 +321,29 @@ export default function App() {
               currentUser={currentUser}
               pegawaiList={pegawai}
               cutiList={cuti}
-              onAddCuti={(data) => {
-                addCuti(data);
-                showToast(`Pengajuan ${data.kategori} berhasil dikirim.`);
+              onAddCuti={async (data) => {
+                try {
+                  await addCuti(data);
+                  showToast(`Pengajuan ${data.kategori} berhasil dikirim.`);
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Gagal mengirim pengajuan.', true);
+                }
               }}
-              onUpdateStatusCuti={(cutiId, status) => {
-                updateStatusCuti(cutiId, status);
-                showToast(`Status pengajuan diubah menjadi ${status}.`);
+              onUpdateStatusCuti={async (cutiId, status) => {
+                try {
+                  await updateStatusCuti(cutiId, status);
+                  showToast(`Status pengajuan diubah menjadi ${status}.`);
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Gagal mengubah status.', true);
+                }
               }}
-              onDeleteCuti={(cutiId) => {
-                deleteCuti(cutiId);
-                showToast('Catatan pengajuan telah dihapus.');
+              onDeleteCuti={async (cutiId) => {
+                try {
+                  await deleteCuti(cutiId);
+                  showToast('Catatan pengajuan telah dihapus.');
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Gagal menghapus pengajuan.', true);
+                }
               }}
             />
           )}
@@ -337,16 +367,25 @@ export default function App() {
         <PegawaiDetailDrawer
           pegawai={selectedPegawai}
           cutiList={cuti}
+          showInviteLink={storageMode === 'local'}
           onClose={() => setSelectedPegawaiId(null)}
           onEdit={(p) => handleOpenEditPegawai(p)}
           onDeleteRequest={(p) => setDeleteTarget(p)}
-          onAddDiklat={(pegawaiId, diklat) => {
-            addDiklat(pegawaiId, diklat);
-            showToast('Riwayat diklat berhasil ditambahkan.');
+          onAddDiklat={async (pegawaiId, diklat) => {
+            try {
+              await addDiklat(pegawaiId, diklat);
+              showToast('Riwayat diklat berhasil ditambahkan.');
+            } catch (err) {
+              showToast(err instanceof Error ? err.message : 'Gagal menambah diklat.', true);
+            }
           }}
-          onDeleteDiklat={(pegawaiId, diklatId) => {
-            deleteDiklat(pegawaiId, diklatId);
-            showToast('Riwayat diklat telah dihapus.');
+          onDeleteDiklat={async (pegawaiId, diklatId) => {
+            try {
+              await deleteDiklat(pegawaiId, diklatId);
+              showToast('Riwayat diklat telah dihapus.');
+            } catch (err) {
+              showToast(err instanceof Error ? err.message : 'Gagal menghapus diklat.', true);
+            }
           }}
           onNotify={showToast}
         />

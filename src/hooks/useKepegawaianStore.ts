@@ -12,6 +12,13 @@ import {
   UnitKerja,
 } from '../types/kepegawaian';
 import {
+  apiFetch,
+  blobToBase64,
+  prepareFileForD1Upload,
+  setApiSessionToken,
+  setD1ModeActive,
+} from '../utils/apiClient';
+import {
   clearAllDocumentFiles,
   deleteDocumentFile,
   saveDocumentFile,
@@ -20,6 +27,8 @@ import { decodePegawaiSyncToken } from '../utils/syncUtils';
 
 const STORAGE_KEY = 'simpeg_puskesmas_kebonagung_pacitan_v1';
 const SESSION_KEY = 'simpeg_puskesmas_kebonagung_session_v1';
+
+export type StorageMode = 'checking' | 'd1' | 'local';
 
 function migrateStore(rawObj: Partial<KepegawaianDataStore>): KepegawaianDataStore {
   const seedById = new Map(SEED_PEGAWAI.map((p) => [p.id, p]));
@@ -34,7 +43,6 @@ function migrateStore(rawObj: Partial<KepegawaianDataStore>): KepegawaianDataSto
     };
   });
 
-  // Pastikan akun default admin & karyawan selalu tersedia walau cache lama sudah ada
   const requiredDefaults = SEED_PEGAWAI.filter(
     (s) => s.id === 'peg-admin-tu' || s.id === 'peg-karyawan-default'
   );
@@ -85,9 +93,10 @@ function loadSessionPegawaiId(): string | null {
 }
 
 export function useKepegawaianStore() {
+  const [storageMode, setStorageMode] = useState<StorageMode>('checking');
   const [store, setStore] = useState<KepegawaianDataStore>(loadInitialStore);
-  const [sessionPegawaiId, setSessionPegawaiId] = useState<string | null>(loadSessionPegawaiId);
-
+  const [d1CurrentUser, setD1CurrentUser] = useState<Pegawai | null>(null);
+  const [localSessionId, setLocalSessionId] = useState<string | null>(loadSessionPegawaiId);
   const [syncedAccountInfo, setSyncedAccountInfo] = useState<{
     nama: string;
     userId: string;
@@ -101,7 +110,36 @@ export function useKepegawaianStore() {
     }
   }, []);
 
+  // Deteksi apakah backend Cloudflare D1 (/api/health) aktif
   useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/health', { method: 'GET' });
+        if (res.ok) {
+          const data = (await res.json().catch(() => null)) as { ok?: boolean; mode?: string } | null;
+          if (!cancelled && data?.ok && data.mode === 'd1') {
+            setD1ModeActive(true);
+            setStorageMode('d1');
+            return;
+          }
+        }
+      } catch {
+        // Fallback ke local mode bila API D1 tidak tersedia (misal preview Vite lokal)
+      }
+      if (!cancelled) {
+        setD1ModeActive(false);
+        setStorageMode('local');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Hash #akun=... untuk mode lokal
+  useEffect(() => {
+    if (storageMode !== 'local') return;
     const hash = window.location.hash;
     if (!hash.startsWith('#akun=')) return;
     const token = hash.slice('#akun='.length).trim();
@@ -128,29 +166,121 @@ export function useKepegawaianStore() {
 
     setSyncedAccountInfo({ nama: imported.nama, userId: imported.userId });
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
-  }, [persistNow]);
+  }, [storageMode, persistNow]);
 
   useEffect(() => {
-    persistNow(store);
-  }, [store, persistNow]);
+    if (storageMode === 'local') {
+      persistNow(store);
+    }
+  }, [storageMode, store, persistNow]);
 
   useEffect(() => {
+    if (storageMode !== 'local') return;
     try {
-      if (sessionPegawaiId) {
-        localStorage.setItem(SESSION_KEY, sessionPegawaiId);
+      if (localSessionId) {
+        localStorage.setItem(SESSION_KEY, localSessionId);
       } else {
         localStorage.removeItem(SESSION_KEY);
       }
     } catch (error) {
       console.error('Gagal menyimpan sesi login:', error);
     }
-  }, [sessionPegawaiId]);
+  }, [storageMode, localSessionId]);
+
+  const refreshFromD1 = useCallback(async () => {
+    if (storageMode !== 'd1' || !d1CurrentUser) return;
+    try {
+      const res = await apiFetch('/api/bootstrap', { method: 'GET' });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        ok?: boolean;
+        currentUser?: Pegawai;
+        pegawai?: Pegawai[];
+        cuti?: PengajuanCuti[];
+        dokumen?: DokumenPegawai[];
+        lastUpdated?: string;
+      };
+      if (data.ok && Array.isArray(data.pegawai) && Array.isArray(data.cuti)) {
+        setStore({
+          pegawai: data.pegawai,
+          cuti: data.cuti,
+          dokumen: Array.isArray(data.dokumen) ? data.dokumen : [],
+          lastUpdated: data.lastUpdated ?? new Date().toISOString(),
+        });
+        if (data.currentUser) {
+          setD1CurrentUser(data.currentUser);
+        }
+      }
+    } catch {
+      // Abaikan gangguan jaringan sementara saat sinkronisasi latar
+    }
+  }, [storageMode, d1CurrentUser]);
+
+  // Sinkronisasi berkala antar perangkat (setiap 15 detik + saat tab kembali aktif) dalam mode D1
+  useEffect(() => {
+    if (storageMode !== 'd1' || !d1CurrentUser) return;
+    const interval = window.setInterval(() => {
+      void refreshFromD1();
+    }, 15000);
+    const onFocus = () => {
+      void refreshFromD1();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [storageMode, d1CurrentUser, refreshFromD1]);
 
   const currentUser =
-    store.pegawai.find((p) => p.id === sessionPegawaiId) ?? null;
+    storageMode === 'd1'
+      ? d1CurrentUser
+      : store.pegawai.find((p) => p.id === localSessionId) ?? null;
 
   const login = useCallback(
-    (identifier: string, password: string): { ok: boolean; user?: Pegawai; error?: string } => {
+    async (
+      identifier: string,
+      password: string
+    ): Promise<{ ok: boolean; user?: Pegawai; error?: string }> => {
+      if (storageMode === 'd1') {
+        try {
+          const res = await apiFetch('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ identifier, password }),
+          });
+          const data = (await res.json().catch(() => null)) as {
+            ok?: boolean;
+            token?: string;
+            currentUser?: Pegawai;
+            pegawai?: Pegawai[];
+            cuti?: PengajuanCuti[];
+            dokumen?: DokumenPegawai[];
+            lastUpdated?: string;
+            error?: string;
+          } | null;
+
+          if (!res.ok || !data?.ok || !data.token || !data.currentUser) {
+            return {
+              ok: false,
+              error: data?.error ?? 'NIP/NIK/User ID atau Password tidak sesuai.',
+            };
+          }
+
+          setApiSessionToken(data.token);
+          setD1CurrentUser(data.currentUser);
+          setStore({
+            pegawai: data.pegawai ?? [],
+            cuti: data.cuti ?? [],
+            dokumen: data.dokumen ?? [],
+            lastUpdated: data.lastUpdated ?? new Date().toISOString(),
+          });
+          return { ok: true, user: data.currentUser };
+        } catch {
+          return { ok: false, error: 'Gagal menghubungi server database Cloudflare D1.' };
+        }
+      }
+
+      // Mode Lokal
       const normalized = identifier.trim().toLowerCase();
       const normalizedCompact = normalized.replace(/\s+/g, '');
       const cleanPassword = password.trim();
@@ -168,12 +298,11 @@ export function useKepegawaianStore() {
       if (matchingAccounts.length === 0) {
         return {
           ok: false,
-          error: `Akun "${identifier.trim()}" belum ada di perangkat ini (tersimpan ${store.pegawai.length} akun lokal). Jika akun baru dibuat di perangkat/URL lain, minta Admin kirim Link Login HP atau pulihkan file cadangan JSON di bawah.`,
+          error: `Akun "${identifier.trim()}" belum ada di perangkat ini (tersimpan ${store.pegawai.length} akun lokal).`,
         };
       }
 
       const matched = matchingAccounts.find((p) => p.password.trim() === cleanPassword);
-
       if (!matched) {
         return {
           ok: false,
@@ -181,7 +310,7 @@ export function useKepegawaianStore() {
         };
       }
 
-      setSessionPegawaiId(matched.id);
+      setLocalSessionId(matched.id);
       try {
         localStorage.setItem(SESSION_KEY, matched.id);
       } catch {
@@ -189,22 +318,56 @@ export function useKepegawaianStore() {
       }
       return { ok: true, user: matched };
     },
-    [store.pegawai]
+    [storageMode, store.pegawai]
   );
 
-  const logout = useCallback(() => {
-    setSessionPegawaiId(null);
-  }, []);
-
   const registerKaryawan = useCallback(
-    (params: {
+    async (params: {
       nama: string;
       nipAtauNik: string;
       password: string;
       jabatan?: string;
       unitKerja?: UnitKerja;
       statusKepegawaian?: StatusKepegawaian;
-    }): { ok: boolean; user?: Pegawai; error?: string } => {
+    }): Promise<{ ok: boolean; user?: Pegawai; error?: string }> => {
+      if (storageMode === 'd1') {
+        try {
+          const res = await apiFetch('/api/auth/register', {
+            method: 'POST',
+            body: JSON.stringify(params),
+          });
+          const data = (await res.json().catch(() => null)) as {
+            ok?: boolean;
+            token?: string;
+            currentUser?: Pegawai;
+            pegawai?: Pegawai[];
+            cuti?: PengajuanCuti[];
+            dokumen?: DokumenPegawai[];
+            lastUpdated?: string;
+            error?: string;
+          } | null;
+
+          if (!res.ok || !data?.ok || !data.token || !data.currentUser) {
+            return {
+              ok: false,
+              error: data?.error ?? 'Gagal mendaftarkan akun karyawan.',
+            };
+          }
+
+          setApiSessionToken(data.token);
+          setD1CurrentUser(data.currentUser);
+          setStore({
+            pegawai: data.pegawai ?? [],
+            cuti: data.cuti ?? [],
+            dokumen: data.dokumen ?? [],
+            lastUpdated: data.lastUpdated ?? new Date().toISOString(),
+          });
+          return { ok: true, user: data.currentUser };
+        } catch {
+          return { ok: false, error: 'Gagal menghubungi server database Cloudflare D1.' };
+        }
+      }
+
       const cleanNama = params.nama.trim();
       const cleanIdentifier = params.nipAtauNik.trim();
       const compactIdentifier = cleanIdentifier.replace(/\s+/g, '').toLowerCase();
@@ -221,7 +384,11 @@ export function useKepegawaianStore() {
         const uid = p.userId.trim().toLowerCase();
         const nip = p.nip.trim().replace(/\s+/g, '').toLowerCase();
         const nik = p.nik.trim().replace(/\s+/g, '').toLowerCase();
-        return uid === cleanIdentifier.toLowerCase() || nip === compactIdentifier || (Boolean(nik) && nik === compactIdentifier);
+        return (
+          uid === cleanIdentifier.toLowerCase() ||
+          nip === compactIdentifier ||
+          (Boolean(nik) && nik === compactIdentifier)
+        );
       });
 
       if (duplicate) {
@@ -273,20 +440,51 @@ export function useKepegawaianStore() {
         return next;
       });
 
-      setSessionPegawaiId(newPegawai.id);
+      setLocalSessionId(newPegawai.id);
       try {
         localStorage.setItem(SESSION_KEY, newPegawai.id);
       } catch {
         // ignore storage quota errors
       }
-
       return { ok: true, user: newPegawai };
     },
-    [store.pegawai, persistNow]
+    [storageMode, store.pegawai, persistNow]
   );
 
+  const logout = useCallback(async () => {
+    if (storageMode === 'd1') {
+      await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      setApiSessionToken(null);
+      setD1CurrentUser(null);
+      return;
+    }
+    setLocalSessionId(null);
+  }, [storageMode]);
+
   const addPegawai = useCallback(
-    (data: Omit<Pegawai, 'id' | 'updatedAt'>) => {
+    async (data: Omit<Pegawai, 'id' | 'updatedAt'>): Promise<Pegawai> => {
+      if (storageMode === 'd1') {
+        const res = await apiFetch('/api/pegawai', {
+          method: 'POST',
+          body: JSON.stringify(data),
+        });
+        const body = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          pegawai?: Pegawai;
+          error?: string;
+        } | null;
+        if (!res.ok || !body?.ok || !body.pegawai) {
+          throw new Error(body?.error ?? 'Gagal menyimpan data pegawai ke D1.');
+        }
+        const created = body.pegawai;
+        setStore((prev) => ({
+          ...prev,
+          pegawai: [created, ...prev.pegawai],
+          lastUpdated: new Date().toISOString(),
+        }));
+        return created;
+      }
+
       const newPegawai: Pegawai = {
         ...data,
         id: `peg-${Date.now().toString(36)}`,
@@ -303,11 +501,36 @@ export function useKepegawaianStore() {
       });
       return newPegawai;
     },
-    [persistNow]
+    [storageMode, persistNow]
   );
 
   const updatePegawai = useCallback(
-    (id: string, updates: Partial<Pegawai>) => {
+    async (id: string, updates: Partial<Pegawai>) => {
+      if (storageMode === 'd1') {
+        const res = await apiFetch(`/api/pegawai/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify(updates),
+        });
+        const body = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          pegawai?: Pegawai;
+          error?: string;
+        } | null;
+        if (!res.ok || !body?.ok || !body.pegawai) {
+          throw new Error(body?.error ?? 'Gagal memperbarui data pegawai.');
+        }
+        const updated = body.pegawai;
+        setStore((prev) => ({
+          ...prev,
+          pegawai: prev.pegawai.map((p) => (p.id === id ? updated : p)),
+          lastUpdated: new Date().toISOString(),
+        }));
+        if (d1CurrentUser?.id === id) {
+          setD1CurrentUser(updated);
+        }
+        return;
+      }
+
       setStore((prev) => {
         const next: KepegawaianDataStore = {
           ...prev,
@@ -320,11 +543,29 @@ export function useKepegawaianStore() {
         return next;
       });
     },
-    [persistNow]
+    [storageMode, d1CurrentUser, persistNow]
   );
 
   const deletePegawai = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      if (storageMode === 'd1') {
+        const res = await apiFetch(`/api/pegawai/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(body?.error ?? 'Gagal menghapus pegawai.');
+        }
+        setStore((prev) => ({
+          ...prev,
+          pegawai: prev.pegawai.filter((p) => p.id !== id),
+          cuti: prev.cuti.filter((c) => c.pegawaiId !== id),
+          dokumen: prev.dokumen.filter((d) => d.pegawaiId !== id),
+          lastUpdated: new Date().toISOString(),
+        }));
+        return;
+      }
+
       setStore((prev) => {
         const docsToDelete = prev.dokumen.filter((d) => d.pegawaiId === id);
         docsToDelete.forEach((d) => {
@@ -341,11 +582,35 @@ export function useKepegawaianStore() {
         return next;
       });
     },
-    [persistNow]
+    [storageMode, persistNow]
   );
 
   const addDiklat = useCallback(
-    (pegawaiId: string, diklat: Omit<DiklatRecord, 'id'>) => {
+    async (pegawaiId: string, diklat: Omit<DiklatRecord, 'id'>) => {
+      if (storageMode === 'd1') {
+        const res = await apiFetch(`/api/pegawai/${encodeURIComponent(pegawaiId)}/diklat`, {
+          method: 'POST',
+          body: JSON.stringify(diklat),
+        });
+        const body = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          diklat?: DiklatRecord;
+          error?: string;
+        } | null;
+        if (!res.ok || !body?.ok || !body.diklat) {
+          throw new Error(body?.error ?? 'Gagal menambahkan riwayat diklat.');
+        }
+        const created = body.diklat;
+        setStore((prev) => ({
+          ...prev,
+          pegawai: prev.pegawai.map((p) =>
+            p.id === pegawaiId ? { ...p, riwayatDiklat: [created, ...p.riwayatDiklat] } : p
+          ),
+          lastUpdated: new Date().toISOString(),
+        }));
+        return;
+      }
+
       const newDiklat: DiklatRecord = {
         ...diklat,
         id: `dik-${Date.now().toString(36)}`,
@@ -368,11 +633,31 @@ export function useKepegawaianStore() {
         return next;
       });
     },
-    [persistNow]
+    [storageMode, persistNow]
   );
 
   const deleteDiklat = useCallback(
-    (pegawaiId: string, diklatId: string) => {
+    async (pegawaiId: string, diklatId: string) => {
+      if (storageMode === 'd1') {
+        const res = await apiFetch(
+          `/api/pegawai/${encodeURIComponent(pegawaiId)}/diklat/${encodeURIComponent(diklatId)}`,
+          { method: 'DELETE' }
+        );
+        if (!res.ok) {
+          throw new Error('Gagal menghapus riwayat diklat.');
+        }
+        setStore((prev) => ({
+          ...prev,
+          pegawai: prev.pegawai.map((p) =>
+            p.id === pegawaiId
+              ? { ...p, riwayatDiklat: p.riwayatDiklat.filter((d) => d.id !== diklatId) }
+              : p
+          ),
+          lastUpdated: new Date().toISOString(),
+        }));
+        return;
+      }
+
       setStore((prev) => {
         const next: KepegawaianDataStore = {
           ...prev,
@@ -391,7 +676,7 @@ export function useKepegawaianStore() {
         return next;
       });
     },
-    [persistNow]
+    [storageMode, persistNow]
   );
 
   const uploadDokumen = useCallback(
@@ -403,6 +688,42 @@ export function useKepegawaianStore() {
       file: File;
       uploadedBy: string;
     }): Promise<DokumenPegawai> => {
+      if (storageMode === 'd1') {
+        const prepared = await prepareFileForD1Upload(params.file);
+        if (prepared.fileSize > 4.5 * 1024 * 1024) {
+          throw new Error('Ukuran PDF maksimal 4,5 MB untuk penyimpanan Cloudflare D1.');
+        }
+        const dataBase64 = await blobToBase64(prepared.blob);
+        const res = await apiFetch('/api/dokumen', {
+          method: 'POST',
+          body: JSON.stringify({
+            pegawaiId: params.pegawaiId,
+            kategori: params.kategori,
+            namaDokumen: params.namaDokumen.trim(),
+            nomorDokumen: params.nomorDokumen?.trim() || undefined,
+            fileName: prepared.fileName,
+            mimeType: prepared.mimeType,
+            fileSize: prepared.fileSize,
+            dataBase64,
+          }),
+        });
+        const body = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          dokumen?: DokumenPegawai;
+          error?: string;
+        } | null;
+        if (!res.ok || !body?.ok || !body.dokumen) {
+          throw new Error(body?.error ?? 'Gagal mengunggah berkas ke Cloudflare D1.');
+        }
+        const created = body.dokumen;
+        setStore((prev) => ({
+          ...prev,
+          dokumen: [created, ...prev.dokumen],
+          lastUpdated: new Date().toISOString(),
+        }));
+        return created;
+      }
+
       const id = `dok-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       await saveDocumentFile(id, params.file);
       const record: DokumenPegawai = {
@@ -428,11 +749,26 @@ export function useKepegawaianStore() {
       });
       return record;
     },
-    [persistNow]
+    [storageMode, persistNow]
   );
 
   const deleteDokumen = useCallback(
     async (dokumenId: string) => {
+      if (storageMode === 'd1') {
+        const res = await apiFetch(`/api/dokumen/${encodeURIComponent(dokumenId)}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) {
+          throw new Error('Gagal menghapus berkas dari Cloudflare D1.');
+        }
+        setStore((prev) => ({
+          ...prev,
+          dokumen: prev.dokumen.filter((d) => d.id !== dokumenId),
+          lastUpdated: new Date().toISOString(),
+        }));
+        return;
+      }
+
       await deleteDocumentFile(dokumenId).catch(() => {});
       setStore((prev) => {
         const next: KepegawaianDataStore = {
@@ -444,11 +780,33 @@ export function useKepegawaianStore() {
         return next;
       });
     },
-    [persistNow]
+    [storageMode, persistNow]
   );
 
   const addCuti = useCallback(
-    (data: Omit<PengajuanCuti, 'id' | 'createdAt'>) => {
+    async (data: Omit<PengajuanCuti, 'id' | 'createdAt'>): Promise<PengajuanCuti> => {
+      if (storageMode === 'd1') {
+        const res = await apiFetch('/api/cuti', {
+          method: 'POST',
+          body: JSON.stringify(data),
+        });
+        const body = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          cuti?: PengajuanCuti;
+          error?: string;
+        } | null;
+        if (!res.ok || !body?.ok || !body.cuti) {
+          throw new Error(body?.error ?? 'Gagal mengirim pengajuan cuti/ijin.');
+        }
+        const created = body.cuti;
+        setStore((prev) => ({
+          ...prev,
+          cuti: [created, ...prev.cuti],
+          lastUpdated: new Date().toISOString(),
+        }));
+        return created;
+      }
+
       const newCuti: PengajuanCuti = {
         ...data,
         id: `cuti-${Date.now().toString(36)}`,
@@ -465,11 +823,27 @@ export function useKepegawaianStore() {
       });
       return newCuti;
     },
-    [persistNow]
+    [storageMode, persistNow]
   );
 
   const updateStatusCuti = useCallback(
-    (cutiId: string, status: StatusCuti) => {
+    async (cutiId: string, status: StatusCuti) => {
+      if (storageMode === 'd1') {
+        const res = await apiFetch(`/api/cuti/${encodeURIComponent(cutiId)}/status`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status }),
+        });
+        if (!res.ok) {
+          throw new Error('Gagal memperbarui status pengajuan cuti/ijin.');
+        }
+        setStore((prev) => ({
+          ...prev,
+          cuti: prev.cuti.map((c) => (c.id === cutiId ? { ...c, status } : c)),
+          lastUpdated: new Date().toISOString(),
+        }));
+        return;
+      }
+
       setStore((prev) => {
         const next: KepegawaianDataStore = {
           ...prev,
@@ -480,11 +854,26 @@ export function useKepegawaianStore() {
         return next;
       });
     },
-    [persistNow]
+    [storageMode, persistNow]
   );
 
   const deleteCuti = useCallback(
-    (cutiId: string) => {
+    async (cutiId: string) => {
+      if (storageMode === 'd1') {
+        const res = await apiFetch(`/api/cuti/${encodeURIComponent(cutiId)}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) {
+          throw new Error('Gagal menghapus pengajuan cuti/ijin.');
+        }
+        setStore((prev) => ({
+          ...prev,
+          cuti: prev.cuti.filter((c) => c.id !== cutiId),
+          lastUpdated: new Date().toISOString(),
+        }));
+        return;
+      }
+
       setStore((prev) => {
         const next: KepegawaianDataStore = {
           ...prev,
@@ -495,16 +884,42 @@ export function useKepegawaianStore() {
         return next;
       });
     },
-    [persistNow]
+    [storageMode, persistNow]
   );
 
   const importJsonStore = useCallback(
-    (rawJson: string): { ok: boolean; error?: string; count?: number } => {
+    async (rawJson: string): Promise<{ ok: boolean; error?: string; count?: number }> => {
       try {
         const parsed = JSON.parse(rawJson) as Partial<KepegawaianDataStore>;
         if (!Array.isArray(parsed.pegawai) || !Array.isArray(parsed.cuti)) {
           return { ok: false, error: 'Struktur file JSON tidak sesuai format cadangan SIMPEG.' };
         }
+
+        if (storageMode === 'd1') {
+          const res = await apiFetch('/api/admin/import', {
+            method: 'POST',
+            body: JSON.stringify({ pegawai: parsed.pegawai, cuti: parsed.cuti }),
+          });
+          const body = (await res.json().catch(() => null)) as {
+            ok?: boolean;
+            pegawai?: Pegawai[];
+            cuti?: PengajuanCuti[];
+            dokumen?: DokumenPegawai[];
+            count?: number;
+            error?: string;
+          } | null;
+          if (!res.ok || !body?.ok) {
+            return { ok: false, error: body?.error ?? 'Gagal mengimpor cadangan ke D1.' };
+          }
+          setStore({
+            pegawai: body.pegawai ?? [],
+            cuti: body.cuti ?? [],
+            dokumen: body.dokumen ?? [],
+            lastUpdated: new Date().toISOString(),
+          });
+          return { ok: true, count: body.count };
+        }
+
         const migrated = migrateStore(parsed);
         setStore(migrated);
         persistNow(migrated);
@@ -513,10 +928,19 @@ export function useKepegawaianStore() {
         return { ok: false, error: 'File JSON rusak atau tidak dapat dibaca.' };
       }
     },
-    [persistNow]
+    [storageMode, persistNow]
   );
 
-  const resetToSeed = useCallback(() => {
+  const resetToSeed = useCallback(async () => {
+    if (storageMode === 'd1') {
+      const res = await apiFetch('/api/admin/reset', { method: 'POST' });
+      if (!res.ok) {
+        throw new Error('Gagal menyetel ulang database D1.');
+      }
+      await refreshFromD1();
+      return;
+    }
+
     clearAllDocumentFiles().catch(() => {});
     const next: KepegawaianDataStore = {
       ...INITIAL_STORE,
@@ -524,9 +948,10 @@ export function useKepegawaianStore() {
     };
     setStore(next);
     persistNow(next);
-  }, [persistNow]);
+  }, [storageMode, refreshFromD1, persistNow]);
 
   return {
+    storageMode,
     pegawai: store.pegawai,
     cuti: store.cuti,
     dokumen: store.dokumen,
@@ -534,6 +959,7 @@ export function useKepegawaianStore() {
     currentUser,
     syncedAccountInfo,
     clearSyncedAccountInfo: () => setSyncedAccountInfo(null),
+    refreshFromD1,
     login,
     logout,
     registerKaryawan,

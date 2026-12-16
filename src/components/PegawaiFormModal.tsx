@@ -129,9 +129,17 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
 
   if (!open) return null;
 
+  const isPasswordOptionalOnEdit = Boolean(editingPegawai && !editingPegawai.password);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nama.trim() || !nip.trim() || !jabatan.trim() || !userId.trim() || !password.trim()) {
+    if (
+      !nama.trim() ||
+      !nip.trim() ||
+      !jabatan.trim() ||
+      !userId.trim() ||
+      (!isPasswordOptionalOnEdit && !password.trim())
+    ) {
       return;
     }
 
@@ -318,14 +326,18 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Password Login <span className="text-red-600">*</span>
+                  Password Login {!isPasswordOptionalOnEdit && <span className="text-red-600">*</span>}
                 </label>
                 <input
                   type="text"
-                  required
+                  required={!isPasswordOptionalOnEdit}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimal 6 karakter"
+                  placeholder={
+                    isPasswordOptionalOnEdit
+                      ? 'Kosongkan bila tidak diubah'
+                      : 'Minimal 6 karakter'
+                  }
                   className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
               </div>

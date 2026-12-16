@@ -21,6 +21,7 @@ import {
 interface PegawaiDetailDrawerProps {
   pegawai: Pegawai | null;
   cutiList: PengajuanCuti[];
+  showInviteLink?: boolean;
   onClose: () => void;
   onEdit: (pegawai: Pegawai) => void;
   onDeleteRequest: (pegawai: Pegawai) => void;
@@ -32,6 +33,7 @@ interface PegawaiDetailDrawerProps {
 export const PegawaiDetailDrawer: React.FC<PegawaiDetailDrawerProps> = ({
   pegawai,
   cutiList,
+  showInviteLink = false,
   onClose,
   onEdit,
   onDeleteRequest,
@@ -125,15 +127,17 @@ export const PegawaiDetailDrawer: React.FC<PegawaiDetailDrawerProps> = ({
               Sisa Cuti Tahunan: <span className="font-semibold text-slate-900">{sisaCuti} dari {pegawai.jatahCutiTahunan} hari</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopyInviteLink}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 whitespace-nowrap"
-                title="Salin link agar karyawan bisa membuka akunnya di HP/perangkat lain"
-              >
-                <Link2 className="w-3.5 h-3.5" />
-                <span>Salin Link Login HP</span>
-              </button>
+              {showInviteLink && (
+                <button
+                  type="button"
+                  onClick={handleCopyInviteLink}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 whitespace-nowrap"
+                  title="Salin link agar karyawan bisa membuka akunnya di HP/perangkat lain"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>Salin Link Login HP</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onEdit(pegawai)}

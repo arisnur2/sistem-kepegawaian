@@ -19,7 +19,9 @@ interface LaporanDukViewProps {
   cutiList: PengajuanCuti[];
   dokumenList: DokumenPegawai[];
   lastUpdated: string;
-  onImportJson: (raw: string) => { ok: boolean; error?: string };
+  onImportJson: (
+    raw: string
+  ) => Promise<{ ok: boolean; error?: string; count?: number }> | { ok: boolean; error?: string; count?: number };
   onResetRequest: () => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
@@ -70,9 +72,9 @@ export const LaporanDukView: React.FC<LaporanDukViewProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const text = typeof reader.result === 'string' ? reader.result : '';
-      const result = onImportJson(text);
+      const result = await onImportJson(text);
       if (result.ok) {
         onNotify('Data kepegawaian berhasil dipulihkan dari berkas cadangan.');
       } else {
