@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { INITIAL_STORE, SEED_PEGAWAI } from '../data/seedData';
 import {
   DiklatRecord,
@@ -27,8 +27,40 @@ import { decodePegawaiSyncToken } from '../utils/syncUtils';
 
 const STORAGE_KEY = 'simpeg_puskesmas_kebonagung_pacitan_v1';
 const SESSION_KEY = 'simpeg_puskesmas_kebonagung_session_v1';
+const SYNC_SETTINGS_KEY = 'simpeg_puskesmas_kebonagung_sync_v1';
 
 export type StorageMode = 'checking' | 'd1' | 'local';
+export type SyncIntervalSeconds = 10 | 15 | 30 | 60;
+
+export interface SyncSettings {
+  enabled: boolean;
+  intervalSeconds: SyncIntervalSeconds;
+  syncOnFocus: boolean;
+}
+
+const DEFAULT_SYNC_SETTINGS: SyncSettings = {
+  enabled: true,
+  intervalSeconds: 15,
+  syncOnFocus: true,
+};
+
+function loadSyncSettings(): SyncSettings {
+  try {
+    const raw = localStorage.getItem(SYNC_SETTINGS_KEY);
+    if (!raw) return DEFAULT_SYNC_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<SyncSettings>;
+    const validIntervals: SyncIntervalSeconds[] = [10, 15, 30, 60];
+    return {
+      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+      intervalSeconds: validIntervals.includes(parsed.intervalSeconds as SyncIntervalSeconds)
+        ? (parsed.intervalSeconds as SyncIntervalSeconds)
+        : 15,
+      syncOnFocus: typeof parsed.syncOnFocus === 'boolean' ? parsed.syncOnFocus : true,
+    };
+  } catch {
+    return DEFAULT_SYNC_SETTINGS;
+  }
+}
 
 function migrateStore(rawObj: Partial<KepegawaianDataStore>): KepegawaianDataStore {
   const seedById = new Map(SEED_PEGAWAI.map((p) => [p.id, p]));
@@ -97,6 +129,11 @@ export function useKepegawaianStore() {
   const [store, setStore] = useState<KepegawaianDataStore>(loadInitialStore);
   const [d1CurrentUser, setD1CurrentUser] = useState<Pegawai | null>(null);
   const [localSessionId, setLocalSessionId] = useState<string | null>(loadSessionPegawaiId);
+  const [syncSettings, setSyncSettings] = useState<SyncSettings>(loadSyncSettings);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const syncInFlightRef = useRef(false);
   const [syncedAccountInfo, setSyncedAccountInfo] = useState<{
     nama: string;
     userId: string;
@@ -187,11 +224,41 @@ export function useKepegawaianStore() {
     }
   }, [storageMode, localSessionId]);
 
-  const refreshFromD1 = useCallback(async () => {
-    if (storageMode !== 'd1' || !d1CurrentUser) return;
+  const updateSyncSettings = useCallback((patch: Partial<SyncSettings>) => {
+    setSyncSettings((prev) => {
+      const next: SyncSettings = { ...prev, ...patch };
+      try {
+        localStorage.setItem(SYNC_SETTINGS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
+
+  const refreshFromD1 = useCallback(async (): Promise<{
+    ok: boolean;
+    error?: string;
+    counts?: { pegawai: number; cuti: number; dokumen: number };
+  }> => {
+    if (storageMode !== 'd1' || !d1CurrentUser) {
+      return { ok: false, error: 'Sesi D1 belum aktif.' };
+    }
+    if (syncInFlightRef.current) {
+      return { ok: false, error: 'Sinkronisasi sedang berjalan.' };
+    }
+    syncInFlightRef.current = true;
+    setIsSyncing(true);
     try {
       const res = await apiFetch('/api/bootstrap', { method: 'GET' });
-      if (!res.ok) return;
+      if (!res.ok) {
+        const msg =
+          res.status === 401
+            ? 'Sesi login telah berakhir. Silakan masuk kembali.'
+            : 'Gagal menyinkronkan data dengan server D1.';
+        setSyncError(msg);
+        return { ok: false, error: msg };
+      }
       const data = (await res.json()) as {
         ok?: boolean;
         currentUser?: Pegawai;
@@ -201,41 +268,148 @@ export function useKepegawaianStore() {
         lastUpdated?: string;
       };
       if (data.ok && Array.isArray(data.pegawai) && Array.isArray(data.cuti)) {
+        const docs = Array.isArray(data.dokumen) ? data.dokumen : [];
         setStore({
           pegawai: data.pegawai,
           cuti: data.cuti,
-          dokumen: Array.isArray(data.dokumen) ? data.dokumen : [],
+          dokumen: docs,
           lastUpdated: data.lastUpdated ?? new Date().toISOString(),
         });
         if (data.currentUser) {
           setD1CurrentUser(data.currentUser);
         }
+        setLastSyncedAt(new Date().toISOString());
+        setSyncError(null);
+        return {
+          ok: true,
+          counts: {
+            pegawai: data.pegawai.length,
+            cuti: data.cuti.length,
+            dokumen: docs.length,
+          },
+        };
       }
+      const msg = 'Respon sinkronisasi dari D1 tidak valid.';
+      setSyncError(msg);
+      return { ok: false, error: msg };
     } catch {
-      // Abaikan gangguan jaringan sementara saat sinkronisasi latar
+      const msg = 'Koneksi internet terganggu saat menyinkronkan data.';
+      setSyncError(msg);
+      return { ok: false, error: msg };
+    } finally {
+      syncInFlightRef.current = false;
+      setIsSyncing(false);
     }
   }, [storageMode, d1CurrentUser]);
 
-  // Sinkronisasi berkala antar perangkat (setiap 15 detik + saat tab kembali aktif) dalam mode D1
-  useEffect(() => {
-    if (storageMode !== 'd1' || !d1CurrentUser) return;
-    const interval = window.setInterval(() => {
-      void refreshFromD1();
-    }, 15000);
-    const onFocus = () => {
-      void refreshFromD1();
+  const syncFromLocalStorage = useCallback((): {
+    ok: boolean;
+    counts: { pegawai: number; cuti: number; dokumen: number };
+  } => {
+    const latest = loadInitialStore();
+    setStore(latest);
+    setLastSyncedAt(new Date().toISOString());
+    setSyncError(null);
+    return {
+      ok: true,
+      counts: {
+        pegawai: latest.pegawai.length,
+        cuti: latest.cuti.length,
+        dokumen: latest.dokumen.length,
+      },
     };
-    window.addEventListener('focus', onFocus);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, [storageMode, d1CurrentUser, refreshFromD1]);
+  }, []);
+
+  const syncNow = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
+    if (storageMode === 'd1') {
+      const res = await refreshFromD1();
+      if (!res.ok) {
+        return { ok: false, message: res.error ?? 'Gagal menyinkronkan data D1.' };
+      }
+      return {
+        ok: true,
+        message: `Tersinkron dengan Cloud D1 (${res.counts?.pegawai ?? 0} pegawai, ${res.counts?.cuti ?? 0} cuti, ${res.counts?.dokumen ?? 0} dokumen).`,
+      };
+    }
+
+    setIsSyncing(true);
+    try {
+      const res = syncFromLocalStorage();
+      return {
+        ok: true,
+        message: `Data lokal peramban diperbarui (${res.counts.pegawai} pegawai, ${res.counts.cuti} cuti, ${res.counts.dokumen} dokumen).`,
+      };
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [storageMode, refreshFromD1, syncFromLocalStorage]);
 
   const currentUser =
     storageMode === 'd1'
       ? d1CurrentUser
       : store.pegawai.find((p) => p.id === localSessionId) ?? null;
+
+  // Mesin sinkronisasi berkala sesuai interval pengguna (D1 lintas perangkat & multi-tab lokal)
+  useEffect(() => {
+    if (!currentUser || storageMode === 'checking') return;
+
+    const runCycle = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (storageMode === 'd1') {
+        void refreshFromD1();
+      } else {
+        syncFromLocalStorage();
+      }
+    };
+
+    const intervalId = syncSettings.enabled
+      ? window.setInterval(runCycle, syncSettings.intervalSeconds * 1000)
+      : undefined;
+
+    const onFocusOrOnline = () => {
+      if (!syncSettings.syncOnFocus) return;
+      if (storageMode === 'd1') {
+        void refreshFromD1();
+      } else {
+        syncFromLocalStorage();
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        onFocusOrOnline();
+      }
+    };
+
+    const onStorageEvent = (e: StorageEvent) => {
+      if (storageMode === 'local' && e.key === STORAGE_KEY) {
+        syncFromLocalStorage();
+      }
+    };
+
+    if (syncSettings.syncOnFocus) {
+      window.addEventListener('focus', onFocusOrOnline);
+      window.addEventListener('online', onFocusOrOnline);
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    window.addEventListener('storage', onStorageEvent);
+
+    return () => {
+      if (intervalId !== undefined) window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrOnline);
+      window.removeEventListener('online', onFocusOrOnline);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('storage', onStorageEvent);
+    };
+  }, [
+    currentUser,
+    storageMode,
+    syncSettings.enabled,
+    syncSettings.intervalSeconds,
+    syncSettings.syncOnFocus,
+    refreshFromD1,
+    syncFromLocalStorage,
+  ]);
 
   const login = useCallback(
     async (
@@ -274,6 +448,8 @@ export function useKepegawaianStore() {
             dokumen: data.dokumen ?? [],
             lastUpdated: data.lastUpdated ?? new Date().toISOString(),
           });
+          setLastSyncedAt(new Date().toISOString());
+          setSyncError(null);
           return { ok: true, user: data.currentUser };
         } catch {
           return { ok: false, error: 'Gagal menghubungi server database Cloudflare D1.' };
@@ -362,6 +538,8 @@ export function useKepegawaianStore() {
             dokumen: data.dokumen ?? [],
             lastUpdated: data.lastUpdated ?? new Date().toISOString(),
           });
+          setLastSyncedAt(new Date().toISOString());
+          setSyncError(null);
           return { ok: true, user: data.currentUser };
         } catch {
           return { ok: false, error: 'Gagal menghubungi server database Cloudflare D1.' };
@@ -959,6 +1137,12 @@ export function useKepegawaianStore() {
     currentUser,
     syncedAccountInfo,
     clearSyncedAccountInfo: () => setSyncedAccountInfo(null),
+    syncSettings,
+    updateSyncSettings,
+    isSyncing,
+    lastSyncedAt,
+    syncError,
+    syncNow,
     refreshFromD1,
     login,
     logout,

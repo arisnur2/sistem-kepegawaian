@@ -3,9 +3,12 @@ import {
   Download,
   FileUp,
   Printer,
+  RefreshCw,
   RotateCcw,
   Save,
+  SlidersHorizontal,
 } from 'lucide-react';
+import { StorageMode, SyncSettings } from '../hooks/useKepegawaianStore';
 import { DokumenPegawai, Pegawai, PengajuanCuti } from '../types/kepegawaian';
 import {
   exportPegawaiToCsv,
@@ -15,10 +18,16 @@ import {
 } from '../utils/kepegawaianUtils';
 
 interface LaporanDukViewProps {
+  storageMode: StorageMode;
   pegawaiList: Pegawai[];
   cutiList: PengajuanCuti[];
   dokumenList: DokumenPegawai[];
   lastUpdated: string;
+  syncSettings: SyncSettings;
+  isSyncing: boolean;
+  lastSyncedAt: string | null;
+  onSyncNow: () => Promise<void>;
+  onOpenSyncModal: () => void;
   onImportJson: (
     raw: string
   ) => Promise<{ ok: boolean; error?: string; count?: number }> | { ok: boolean; error?: string; count?: number };
@@ -27,15 +36,28 @@ interface LaporanDukViewProps {
 }
 
 export const LaporanDukView: React.FC<LaporanDukViewProps> = ({
+  storageMode,
   pegawaiList,
   cutiList,
   dokumenList,
   lastUpdated,
+  syncSettings,
+  isSyncing,
+  lastSyncedAt,
+  onSyncNow,
+  onOpenSyncModal,
   onImportJson,
   onResetRequest,
   onNotify,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const formattedLastSync = lastSyncedAt
+    ? new Intl.DateTimeFormat('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }).format(new Date(lastSyncedAt))
+    : null;
 
   const dukSorted = useMemo(() => {
     return [...pegawaiList].sort((a, b) => {
@@ -118,18 +140,41 @@ export const LaporanDukView: React.FC<LaporanDukViewProps> = ({
         </div>
       </div>
 
-      {/* Backup & Restore Bar */}
+      {/* Periodic Sync & Backup Restore Bar */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
-            Cadangan &amp; Pemulihan Data Lokal
+            Sinkronisasi Berkala &amp; Cadangan Data
           </h2>
           <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-            Penyimpanan peramban otomatis aktif · Pembaruan terakhir: {formatTanggalID(lastUpdated.slice(0, 10))}
+            {storageMode === 'd1' ? 'Cloud D1' : 'Penyimpanan Lokal'} ·{' '}
+            {syncSettings.enabled
+              ? `Sinkron otomatis tiap ${syncSettings.intervalSeconds} detik`
+              : 'Sinkron otomatis nonaktif'}
+            {formattedLastSync ? ` · Terakhir tersinkron pukul ${formattedLastSync}` : ''} · Pembaruan data: {formatTanggalID(lastUpdated.slice(0, 10))}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={isSyncing}
+            onClick={() => void onSyncNow()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 disabled:opacity-60 whitespace-nowrap"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+            <span>{isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Sekarang'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSyncModal}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-600" />
+            <span>Atur Jadwal</span>
+          </button>
+
           <button
             type="button"
             onClick={handleDownloadJsonBackup}

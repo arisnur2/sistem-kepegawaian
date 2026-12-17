@@ -17,6 +17,7 @@ import { PegawaiFormModal } from './components/PegawaiFormModal';
 import { RingkasanView } from './components/RingkasanView';
 import { Sidebar } from './components/Sidebar';
 import { StrSipMonitorView } from './components/StrSipMonitorView';
+import { SyncSettingsModal } from './components/SyncSettingsModal';
 import { useKepegawaianStore } from './hooks/useKepegawaianStore';
 import { NavTab, Pegawai } from './types/kepegawaian';
 import { getOverallLegalitasStatus } from './utils/kepegawaianUtils';
@@ -41,6 +42,12 @@ export default function App() {
     currentUser,
     syncedAccountInfo,
     clearSyncedAccountInfo,
+    syncSettings,
+    updateSyncSettings,
+    isSyncing,
+    lastSyncedAt,
+    syncError,
+    syncNow,
     login,
     logout,
     registerKaryawan,
@@ -60,6 +67,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<NavTab>('ringkasan');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
 
   const [selectedPegawaiId, setSelectedPegawaiId] = useState<string | null>(null);
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -188,6 +196,11 @@ export default function App() {
     }
   };
 
+  const handleTriggerSyncNow = async () => {
+    const res = await syncNow();
+    showToast(res.message, !res.ok);
+  };
+
   return (
     <div className="min-h-screen flex bg-[#F4F7F6] text-slate-900">
       <Sidebar
@@ -201,6 +214,10 @@ export default function App() {
         alertLegalitasCount={alertLegalitasCount}
         pendingCutiCount={pendingCutiCount}
         totalDokumenCount={dokumen.length}
+        syncSettings={syncSettings}
+        isSyncing={isSyncing}
+        lastSyncedAt={lastSyncedAt}
+        onOpenSyncModal={() => setSyncModalOpen(true)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -353,10 +370,16 @@ export default function App() {
 
           {activeTab === 'laporan' && isAdmin && (
             <LaporanDukView
+              storageMode={storageMode}
               pegawaiList={pegawai}
               cutiList={cuti}
               dokumenList={dokumen}
               lastUpdated={lastUpdated}
+              syncSettings={syncSettings}
+              isSyncing={isSyncing}
+              lastSyncedAt={lastSyncedAt}
+              onSyncNow={handleTriggerSyncNow}
+              onOpenSyncModal={() => setSyncModalOpen(true)}
               onImportJson={importJsonStore}
               onResetRequest={() => setConfirmResetOpen(true)}
               onNotify={showToast}
@@ -429,6 +452,19 @@ export default function App() {
         confirmLabel="Setel Ulang Data"
         onConfirm={handleConfirmReset}
         onCancel={() => setConfirmResetOpen(false)}
+      />
+
+      {/* Periodic Sync Settings Modal */}
+      <SyncSettingsModal
+        open={syncModalOpen}
+        storageMode={storageMode}
+        syncSettings={syncSettings}
+        isSyncing={isSyncing}
+        lastSyncedAt={lastSyncedAt}
+        syncError={syncError}
+        onUpdateSettings={updateSyncSettings}
+        onSyncNow={handleTriggerSyncNow}
+        onClose={() => setSyncModalOpen(false)}
       />
 
       {/* Toast Notification */}

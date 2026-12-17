@@ -7,9 +7,11 @@ import {
   FolderOpen,
   LayoutDashboard,
   LogOut,
+  RefreshCw,
   Users,
   X,
 } from 'lucide-react';
+import { SyncSettings } from '../hooks/useKepegawaianStore';
 import { NavTab, Pegawai } from '../types/kepegawaian';
 import { getInisial } from '../utils/kepegawaianUtils';
 
@@ -21,6 +23,10 @@ interface SidebarProps {
   alertLegalitasCount: number;
   pendingCutiCount: number;
   totalDokumenCount: number;
+  syncSettings: SyncSettings;
+  isSyncing: boolean;
+  lastSyncedAt: string | null;
+  onOpenSyncModal: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -49,11 +55,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
   alertLegalitasCount,
   pendingCutiCount,
   totalDokumenCount,
+  syncSettings,
+  isSyncing,
+  lastSyncedAt,
+  onOpenSyncModal,
   mobileOpen,
   onCloseMobile,
 }) => {
   const isAdmin = currentUser.roleAkun === 'admin';
   const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  const formattedSyncTime = lastSyncedAt
+    ? new Intl.DateTimeFormat('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(lastSyncedAt))
+    : null;
 
   const renderContent = () => (
     <div className="flex h-full flex-col justify-between bg-[#071E1D] text-slate-100 border-r border-[#123634]">
@@ -173,14 +189,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onLogout}
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-teal-100 bg-[#0D2B29] border border-[#194542] rounded-xl hover:bg-[#133A37] hover:text-white transition-colors"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Keluar Akun</span>
-        </button>
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => {
+              onOpenSyncModal();
+              onCloseMobile();
+            }}
+            className="w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-teal-100 bg-[#0D2B29] border border-[#194542] rounded-xl hover:bg-[#133A37] hover:text-white transition-colors"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-teal-300 shrink-0 ${isSyncing ? 'animate-spin' : ''}`}
+              />
+              <span className="truncate">Sinkronisasi Berkala</span>
+            </span>
+            <span className="text-[11px] font-mono tabular-nums text-teal-200/80 shrink-0">
+              {isSyncing
+                ? '...'
+                : syncSettings.enabled
+                  ? `${syncSettings.intervalSeconds}d${formattedSyncTime ? ` · ${formattedSyncTime}` : ''}`
+                  : 'Manual'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onLogout}
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-teal-100 bg-[#0D2B29] border border-[#194542] rounded-xl hover:bg-[#133A37] hover:text-white transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Keluar Akun</span>
+          </button>
+        </div>
 
         <div className="text-[11px] text-teal-200/50 leading-snug pt-0.5">
           Jl. Raya Pacitan–Lorok KM 14, Kebonagung
