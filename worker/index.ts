@@ -59,6 +59,10 @@ interface PegawaiRow {
   rumpun_profesi: Pegawai['rumpunProfesi'];
   unit_kerja: UnitKerja;
   tmt_masuk: string;
+  tmt_pangkat_terakhir: string | null;
+  nomor_sk_pangkat_terakhir: string | null;
+  tmt_kenaikan_pangkat_berikutnya: string | null;
+  tmt_kgb_terakhir: string | null;
   tmt_kgb_berikutnya: string | null;
   status_aktif: StatusAktif;
   no_telepon: string;
@@ -265,6 +269,10 @@ function mapPegawaiRow(row: PegawaiRow, sanitizeSensitive = false): Pegawai {
     rumpunProfesi: row.rumpun_profesi,
     unitKerja: row.unit_kerja,
     tmtMasuk: row.tmt_masuk,
+    tmtPangkatTerakhir: row.tmt_pangkat_terakhir ?? undefined,
+    nomorSkPangkatTerakhir: row.nomor_sk_pangkat_terakhir ?? undefined,
+    tmtKenaikanPangkatBerikutnya: row.tmt_kenaikan_pangkat_berikutnya ?? undefined,
+    tmtKgbTerakhir: row.tmt_kgb_terakhir ?? undefined,
     tmtKgbBerikutnya: row.tmt_kgb_berikutnya ?? undefined,
     statusAktif: row.status_aktif,
     noTelepon: row.no_telepon,
@@ -326,10 +334,11 @@ async function seedInitialData(db: D1Database): Promise<void> {
             id, user_id, password_hash, role_akun, nip, nik, no_kk, nama,
             tempat_lahir, tanggal_lahir, jenis_kelamin, pendidikan_terakhir,
             status_kepegawaian, pangkat_golongan, jabatan, rumpun_profesi, unit_kerja,
-            tmt_masuk, tmt_kgb_berikutnya, status_aktif, no_telepon, email, alamat,
+            tmt_masuk, tmt_pangkat_terakhir, nomor_sk_pangkat_terakhir, tmt_kenaikan_pangkat_berikutnya,
+            tmt_kgb_terakhir, tmt_kgb_berikutnya, status_aktif, no_telepon, email, alamat,
             wajib_str_sip, str_nomor, str_berlaku, str_seumur_hidup, sip_nomor, sip_berlaku,
             jatah_cuti_tahunan, riwayat_diklat_json, catatan, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           p.id,
@@ -350,6 +359,10 @@ async function seedInitialData(db: D1Database): Promise<void> {
           p.rumpunProfesi,
           p.unitKerja,
           p.tmtMasuk,
+          p.tmtPangkatTerakhir ?? null,
+          p.nomorSkPangkatTerakhir ?? null,
+          p.tmtKenaikanPangkatBerikutnya ?? null,
+          p.tmtKgbTerakhir ?? null,
           p.tmtKgbBerikutnya ?? null,
           p.statusAktif,
           p.noTelepon,
@@ -422,6 +435,10 @@ async function ensureSchemaAndSeed(db: D1Database): Promise<void> {
           rumpun_profesi TEXT NOT NULL DEFAULT 'Tata Usaha & Penunjang',
           unit_kerja TEXT NOT NULL DEFAULT 'Poli Umum',
           tmt_masuk TEXT NOT NULL,
+          tmt_pangkat_terakhir TEXT,
+          nomor_sk_pangkat_terakhir TEXT,
+          tmt_kenaikan_pangkat_berikutnya TEXT,
+          tmt_kgb_terakhir TEXT,
           tmt_kgb_berikutnya TEXT,
           status_aktif TEXT NOT NULL DEFAULT 'Aktif',
           no_telepon TEXT NOT NULL DEFAULT '',
@@ -481,6 +498,21 @@ async function ensureSchemaAndSeed(db: D1Database): Promise<void> {
         )`),
       ]);
 
+      // Migrasi otomatis kolom baru jika tabel pegawai sudah dibuat sebelumnya di D1
+      const tableInfo = await db.prepare('PRAGMA table_info(pegawai)').all<{ name: string }>();
+      const existingCols = new Set(tableInfo.results.map((c) => c.name));
+      const requiredExtraCols: [string, string][] = [
+        ['tmt_pangkat_terakhir', 'TEXT'],
+        ['nomor_sk_pangkat_terakhir', 'TEXT'],
+        ['tmt_kenaikan_pangkat_berikutnya', 'TEXT'],
+        ['tmt_kgb_terakhir', 'TEXT'],
+      ];
+      for (const [colName, colType] of requiredExtraCols) {
+        if (!existingCols.has(colName)) {
+          await db.prepare(`ALTER TABLE pegawai ADD COLUMN ${colName} ${colType}`).run();
+        }
+      }
+
       const countRow = await db.prepare('SELECT COUNT(*) AS cnt FROM pegawai').first<{ cnt: number }>();
       if (!countRow || countRow.cnt === 0) {
         await seedInitialData(db);
@@ -502,10 +534,11 @@ async function ensureSchemaAndSeed(db: D1Database): Promise<void> {
                   id, user_id, password_hash, role_akun, nip, nik, no_kk, nama,
                   tempat_lahir, tanggal_lahir, jenis_kelamin, pendidikan_terakhir,
                   status_kepegawaian, pangkat_golongan, jabatan, rumpun_profesi, unit_kerja,
-                  tmt_masuk, tmt_kgb_berikutnya, status_aktif, no_telepon, email, alamat,
+                  tmt_masuk, tmt_pangkat_terakhir, nomor_sk_pangkat_terakhir, tmt_kenaikan_pangkat_berikutnya,
+                  tmt_kgb_terakhir, tmt_kgb_berikutnya, status_aktif, no_telepon, email, alamat,
                   wajib_str_sip, str_nomor, str_berlaku, str_seumur_hidup, sip_nomor, sip_berlaku,
                   jatah_cuti_tahunan, riwayat_diklat_json, catatan, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
               )
               .bind(
                 def.id,
@@ -526,6 +559,10 @@ async function ensureSchemaAndSeed(db: D1Database): Promise<void> {
                 def.rumpunProfesi,
                 def.unitKerja,
                 def.tmtMasuk,
+                def.tmtPangkatTerakhir ?? null,
+                def.nomorSkPangkatTerakhir ?? null,
+                def.tmtKenaikanPangkatBerikutnya ?? null,
+                def.tmtKgbTerakhir ?? null,
                 def.tmtKgbBerikutnya ?? null,
                 def.statusAktif,
                 def.noTelepon,
@@ -866,10 +903,11 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
           id, user_id, password_hash, role_akun, nip, nik, no_kk, nama,
           tempat_lahir, tanggal_lahir, jenis_kelamin, pendidikan_terakhir,
           status_kepegawaian, pangkat_golongan, jabatan, rumpun_profesi, unit_kerja,
-          tmt_masuk, tmt_kgb_berikutnya, status_aktif, no_telepon, email, alamat,
+          tmt_masuk, tmt_pangkat_terakhir, nomor_sk_pangkat_terakhir, tmt_kenaikan_pangkat_berikutnya,
+          tmt_kgb_terakhir, tmt_kgb_berikutnya, status_aktif, no_telepon, email, alamat,
           wajib_str_sip, str_nomor, str_berlaku, str_seumur_hidup, sip_nomor, sip_berlaku,
           jatah_cuti_tahunan, riwayat_diklat_json, catatan, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id,
@@ -890,6 +928,10 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
         data.rumpunProfesi,
         data.unitKerja,
         data.tmtMasuk,
+        data.tmtPangkatTerakhir ?? null,
+        data.nomorSkPangkatTerakhir ?? null,
+        data.tmtKenaikanPangkatBerikutnya ?? null,
+        data.tmtKgbTerakhir ?? null,
         data.tmtKgbBerikutnya ?? null,
         data.statusAktif,
         (data.noTelepon ?? '').trim(),
@@ -926,15 +968,40 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
       if (targetId !== auth.pegawaiId) {
         return jsonResponse({ error: 'Tidak memiliki izin mengubah data pegawai lain.' }, 403);
       }
-      // Karyawan hanya diizinkan memperbarui legalitas STR/SIP miliknya sendiri
+      // Karyawan diizinkan memperbarui legalitas STR/SIP serta data kenaikan pangkat/berkala miliknya sendiri
       const now = new Date().toISOString();
       await db
         .prepare(
           `UPDATE pegawai
-           SET str_nomor = ?, str_seumur_hidup = ?, str_berlaku = ?, sip_nomor = ?, sip_berlaku = ?, updated_at = ?
+           SET pangkat_golongan = ?,
+               tmt_pangkat_terakhir = ?,
+               nomor_sk_pangkat_terakhir = ?,
+               tmt_kenaikan_pangkat_berikutnya = ?,
+               tmt_kgb_terakhir = ?,
+               tmt_kgb_berikutnya = ?,
+               str_nomor = ?,
+               str_seumur_hidup = ?,
+               str_berlaku = ?,
+               sip_nomor = ?,
+               sip_berlaku = ?,
+               updated_at = ?
            WHERE id = ?`
         )
         .bind(
+          updates.pangkatGolongan !== undefined ? updates.pangkatGolongan : existing.pangkat_golongan,
+          updates.tmtPangkatTerakhir !== undefined
+            ? updates.tmtPangkatTerakhir
+            : existing.tmt_pangkat_terakhir,
+          updates.nomorSkPangkatTerakhir !== undefined
+            ? updates.nomorSkPangkatTerakhir
+            : existing.nomor_sk_pangkat_terakhir,
+          updates.tmtKenaikanPangkatBerikutnya !== undefined
+            ? updates.tmtKenaikanPangkatBerikutnya
+            : existing.tmt_kenaikan_pangkat_berikutnya,
+          updates.tmtKgbTerakhir !== undefined ? updates.tmtKgbTerakhir : existing.tmt_kgb_terakhir,
+          updates.tmtKgbBerikutnya !== undefined
+            ? updates.tmtKgbBerikutnya
+            : existing.tmt_kgb_berikutnya,
           updates.strNomor !== undefined ? updates.strNomor : existing.str_nomor,
           updates.strSeumurHidup !== undefined
             ? updates.strSeumurHidup
@@ -976,7 +1043,9 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
           user_id = ?, password_hash = ?, role_akun = ?, nip = ?, nik = ?, no_kk = ?, nama = ?,
           tempat_lahir = ?, tanggal_lahir = ?, jenis_kelamin = ?, pendidikan_terakhir = ?,
           status_kepegawaian = ?, pangkat_golongan = ?, jabatan = ?, rumpun_profesi = ?, unit_kerja = ?,
-          tmt_masuk = ?, tmt_kgb_berikutnya = ?, status_aktif = ?, no_telepon = ?, email = ?, alamat = ?,
+          tmt_masuk = ?, tmt_pangkat_terakhir = ?, nomor_sk_pangkat_terakhir = ?,
+          tmt_kenaikan_pangkat_berikutnya = ?, tmt_kgb_terakhir = ?, tmt_kgb_berikutnya = ?,
+          status_aktif = ?, no_telepon = ?, email = ?, alamat = ?,
           wajib_str_sip = ?, str_nomor = ?, str_berlaku = ?, str_seumur_hidup = ?, sip_nomor = ?, sip_berlaku = ?,
           jatah_cuti_tahunan = ?, catatan = ?, updated_at = ?
         WHERE id = ?`
@@ -999,6 +1068,16 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
         updates.rumpunProfesi ?? existing.rumpun_profesi,
         updates.unitKerja ?? existing.unit_kerja,
         updates.tmtMasuk ?? existing.tmt_masuk,
+        updates.tmtPangkatTerakhir !== undefined
+          ? updates.tmtPangkatTerakhir
+          : existing.tmt_pangkat_terakhir,
+        updates.nomorSkPangkatTerakhir !== undefined
+          ? updates.nomorSkPangkatTerakhir
+          : existing.nomor_sk_pangkat_terakhir,
+        updates.tmtKenaikanPangkatBerikutnya !== undefined
+          ? updates.tmtKenaikanPangkatBerikutnya
+          : existing.tmt_kenaikan_pangkat_berikutnya,
+        updates.tmtKgbTerakhir !== undefined ? updates.tmtKgbTerakhir : existing.tmt_kgb_terakhir,
         updates.tmtKgbBerikutnya !== undefined ? updates.tmtKgbBerikutnya : existing.tmt_kgb_berikutnya,
         updates.statusAktif ?? existing.status_aktif,
         (updates.noTelepon ?? existing.no_telepon).trim(),
@@ -1348,10 +1427,11 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
               id, user_id, password_hash, role_akun, nip, nik, no_kk, nama,
               tempat_lahir, tanggal_lahir, jenis_kelamin, pendidikan_terakhir,
               status_kepegawaian, pangkat_golongan, jabatan, rumpun_profesi, unit_kerja,
-              tmt_masuk, tmt_kgb_berikutnya, status_aktif, no_telepon, email, alamat,
+              tmt_masuk, tmt_pangkat_terakhir, nomor_sk_pangkat_terakhir, tmt_kenaikan_pangkat_berikutnya,
+              tmt_kgb_terakhir, tmt_kgb_berikutnya, status_aktif, no_telepon, email, alamat,
               wajib_str_sip, str_nomor, str_berlaku, str_seumur_hidup, sip_nomor, sip_berlaku,
               jatah_cuti_tahunan, riwayat_diklat_json, catatan, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               user_id = excluded.user_id,
               role_akun = excluded.role_akun,
@@ -1369,6 +1449,10 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
               rumpun_profesi = excluded.rumpun_profesi,
               unit_kerja = excluded.unit_kerja,
               tmt_masuk = excluded.tmt_masuk,
+              tmt_pangkat_terakhir = excluded.tmt_pangkat_terakhir,
+              nomor_sk_pangkat_terakhir = excluded.nomor_sk_pangkat_terakhir,
+              tmt_kenaikan_pangkat_berikutnya = excluded.tmt_kenaikan_pangkat_berikutnya,
+              tmt_kgb_terakhir = excluded.tmt_kgb_terakhir,
               tmt_kgb_berikutnya = excluded.tmt_kgb_berikutnya,
               status_aktif = excluded.status_aktif,
               no_telepon = excluded.no_telepon,
@@ -1404,6 +1488,10 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
             p.rumpunProfesi ?? 'Tata Usaha & Penunjang',
             p.unitKerja ?? 'Poli Umum',
             p.tmtMasuk ?? new Date().toISOString().slice(0, 10),
+            p.tmtPangkatTerakhir ?? null,
+            p.nomorSkPangkatTerakhir ?? null,
+            p.tmtKenaikanPangkatBerikutnya ?? null,
+            p.tmtKgbTerakhir ?? null,
             p.tmtKgbBerikutnya ?? null,
             p.statusAktif ?? 'Aktif',
             p.noTelepon ?? '',

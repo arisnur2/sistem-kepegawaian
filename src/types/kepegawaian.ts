@@ -80,6 +80,10 @@ export interface Pegawai {
   rumpunProfesi: RumpunProfesi;
   unitKerja: UnitKerja;
   tmtMasuk: string; // YYYY-MM-DD
+  tmtPangkatTerakhir?: string; // YYYY-MM-DD
+  nomorSkPangkatTerakhir?: string;
+  tmtKenaikanPangkatBerikutnya?: string; // YYYY-MM-DD
+  tmtKgbTerakhir?: string; // YYYY-MM-DD
   tmtKgbBerikutnya?: string; // YYYY-MM-DD
   statusAktif: StatusAktif;
   noTelepon: string;
@@ -141,11 +145,19 @@ export type LegalitasStatus =
   | 'belum_tercatat'
   | 'tidak_wajib';
 
+export type KenaikanStatus =
+  | 'jatuh_tempo'
+  | 'segera'
+  | 'terjadwal'
+  | 'belum_tercatat'
+  | 'non_asn';
+
 export type NavTab =
   | 'ringkasan'
   | 'data-pegawai'
   | 'arsip-pegawai'
   | 'pegawai'
   | 'str-sip'
+  | 'kenaikan-pangkat'
   | 'cuti'
   | 'laporan';

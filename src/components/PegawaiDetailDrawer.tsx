@@ -184,6 +184,30 @@ export const PegawaiDetailDrawer: React.FC<PegawaiDetailDrawerProps> = ({
                 </dd>
               </div>
               <div>
+                <dt className="text-slate-500">TMT Pangkat Terakhir</dt>
+                <dd className="mt-0.5 font-medium text-slate-900 tabular-nums">
+                  {formatTanggalID(pegawai.tmtPangkatTerakhir)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">No. SK Pangkat Terakhir</dt>
+                <dd className="mt-0.5 font-mono text-slate-900">
+                  {pegawai.nomorSkPangkatTerakhir || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Jadwal Kenaikan Pangkat Berikutnya</dt>
+                <dd className="mt-0.5 font-medium text-slate-900 tabular-nums">
+                  {formatTanggalID(pegawai.tmtKenaikanPangkatBerikutnya)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">TMT KGB Terakhir</dt>
+                <dd className="mt-0.5 font-medium text-slate-900 tabular-nums">
+                  {formatTanggalID(pegawai.tmtKgbTerakhir)}
+                </dd>
+              </div>
+              <div>
                 <dt className="text-slate-500">Jadwal KGB Berikutnya</dt>
                 <dd className="mt-0.5 font-medium text-slate-900 tabular-nums">
                   {formatTanggalID(pegawai.tmtKgbBerikutnya)}

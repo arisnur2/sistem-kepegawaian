@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   RefreshCw,
+  TrendingUp,
   Users,
   X,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ interface SidebarProps {
   onSelectTab: (tab: NavTab) => void;
   onLogout: () => void;
   alertLegalitasCount: number;
+  alertPangkatCount: number;
   pendingCutiCount: number;
   totalDokumenCount: number;
   syncSettings: SyncSettings;
@@ -43,6 +45,12 @@ const NAV_ITEMS: {
   { id: 'arsip-pegawai', label: 'Arsip Pegawai', adminOnly: true, icon: Archive },
   { id: 'pegawai', label: 'Direktori Pegawai', adminOnly: true, icon: Users },
   { id: 'str-sip', label: 'Pemantauan STR & SIP', icon: FileCheck2 },
+  {
+    id: 'kenaikan-pangkat',
+    label: 'Pemantauan Kenaikan Pangkat',
+    karyawanLabel: 'Kenaikan Pangkat Saya',
+    icon: TrendingUp,
+  },
   { id: 'cuti', label: 'Cuti & Ijin', icon: CalendarClock },
   { id: 'laporan', label: 'Laporan & DUK', adminOnly: true, icon: FileSpreadsheet },
 ];
@@ -53,6 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectTab,
   onLogout,
   alertLegalitasCount,
+  alertPangkatCount,
   pendingCutiCount,
   totalDokumenCount,
   syncSettings,
@@ -126,11 +135,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             const count =
               item.id === 'str-sip' && isAdmin
                 ? alertLegalitasCount
-                : item.id === 'cuti'
-                  ? pendingCutiCount
-                  : item.id === 'arsip-pegawai'
-                    ? totalDokumenCount
-                    : 0;
+                : item.id === 'kenaikan-pangkat' && isAdmin
+                  ? alertPangkatCount
+                  : item.id === 'cuti'
+                    ? pendingCutiCount
+                    : item.id === 'arsip-pegawai'
+                      ? totalDokumenCount
+                      : 0;
 
             return (
               <button
@@ -157,7 +168,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {count > 0 && (
                   <span
                     className={`text-xs font-mono tabular-nums shrink-0 ${
-                      item.id === 'str-sip'
+                      item.id === 'str-sip' || item.id === 'kenaikan-pangkat'
                         ? 'text-amber-300 font-semibold'
                         : isActive
                           ? 'text-teal-200 font-semibold'

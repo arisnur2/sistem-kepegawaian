@@ -10,6 +10,7 @@ import {
   UnitKerja,
 } from '../types/kepegawaian';
 import {
+  addYearsToIsoDate,
   GOLONGAN_OPTIONS,
   RUMPUN_PROFESI_OPTIONS,
   STATUS_KEPEGAWAIAN_OPTIONS,
@@ -46,6 +47,10 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
   const [rumpunProfesi, setRumpunProfesi] = useState<RumpunProfesi>('Perawat');
   const [unitKerja, setUnitKerja] = useState<UnitKerja>('Poli Umum');
   const [tmtMasuk, setTmtMasuk] = useState('2020-01-01');
+  const [tmtPangkatTerakhir, setTmtPangkatTerakhir] = useState('');
+  const [nomorSkPangkatTerakhir, setNomorSkPangkatTerakhir] = useState('');
+  const [tmtKenaikanPangkatBerikutnya, setTmtKenaikanPangkatBerikutnya] = useState('');
+  const [tmtKgbTerakhir, setTmtKgbTerakhir] = useState('');
   const [tmtKgbBerikutnya, setTmtKgbBerikutnya] = useState('');
   const [statusAktif, setStatusAktif] = useState<StatusAktif>('Aktif');
   const [noTelepon, setNoTelepon] = useState('');
@@ -80,6 +85,10 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
       setRumpunProfesi(editingPegawai.rumpunProfesi);
       setUnitKerja(editingPegawai.unitKerja);
       setTmtMasuk(editingPegawai.tmtMasuk);
+      setTmtPangkatTerakhir(editingPegawai.tmtPangkatTerakhir ?? '');
+      setNomorSkPangkatTerakhir(editingPegawai.nomorSkPangkatTerakhir ?? '');
+      setTmtKenaikanPangkatBerikutnya(editingPegawai.tmtKenaikanPangkatBerikutnya ?? '');
+      setTmtKgbTerakhir(editingPegawai.tmtKgbTerakhir ?? '');
       setTmtKgbBerikutnya(editingPegawai.tmtKgbBerikutnya ?? '');
       setStatusAktif(editingPegawai.statusAktif);
       setNoTelepon(editingPegawai.noTelepon);
@@ -111,6 +120,10 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
       setRumpunProfesi('Perawat');
       setUnitKerja('Poli Umum');
       setTmtMasuk('2024-03-01');
+      setTmtPangkatTerakhir('');
+      setNomorSkPangkatTerakhir('');
+      setTmtKenaikanPangkatBerikutnya('');
+      setTmtKgbTerakhir('');
       setTmtKgbBerikutnya('');
       setStatusAktif('Aktif');
       setNoTelepon('');
@@ -162,6 +175,10 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
         rumpunProfesi,
         unitKerja,
         tmtMasuk,
+        tmtPangkatTerakhir: tmtPangkatTerakhir || undefined,
+        nomorSkPangkatTerakhir: nomorSkPangkatTerakhir.trim() || undefined,
+        tmtKenaikanPangkatBerikutnya: tmtKenaikanPangkatBerikutnya || undefined,
+        tmtKgbTerakhir: tmtKgbTerakhir || undefined,
         tmtKgbBerikutnya: tmtKgbBerikutnya || undefined,
         statusAktif,
         noTelepon: noTelepon.trim(),
@@ -457,17 +474,6 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  TMT KGB Berikutnya (ASN)
-                </label>
-                <input
-                  type="date"
-                  value={tmtKgbBerikutnya}
-                  onChange={(e) => setTmtKgbBerikutnya(e.target.value)}
-                  className="w-full px-3 py-2 text-sm tabular-nums border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
                   Status Kedinasan
                 </label>
                 <select
@@ -493,6 +499,116 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
                   onChange={(e) => setJatahCutiTahunan(Number(e.target.value))}
                   className="w-full px-3 py-2 text-sm tabular-nums border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
+              </div>
+
+              {/* Sub-blok Kenaikan Pangkat & Kenaikan Berkala (KGB) */}
+              <div className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-slate-900">
+                      Riwayat Kenaikan Pangkat &amp; Kenaikan Berkala (KGB)
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Catat TMT pangkat/berkala terakhir agar sistem otomatis memantau jatuh tempo berikutnya
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      TMT Kenaikan Pangkat Terakhir
+                    </label>
+                    <input
+                      type="date"
+                      value={tmtPangkatTerakhir}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setTmtPangkatTerakhir(val);
+                        if (val && !tmtKenaikanPangkatBerikutnya && statusKepegawaian === 'PNS') {
+                          setTmtKenaikanPangkatBerikutnya(addYearsToIsoDate(val, 4));
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-sm tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Nomor SK Pangkat Terakhir
+                    </label>
+                    <input
+                      type="text"
+                      value={nomorSkPangkatTerakhir}
+                      onChange={(e) => setNomorSkPangkatTerakhir(e.target.value)}
+                      placeholder="Contoh: 823.3/0412/BKD/2023"
+                      className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-medium text-slate-700">
+                        Jadwal Kenaikan Pangkat Berikutnya
+                      </label>
+                      {tmtPangkatTerakhir && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTmtKenaikanPangkatBerikutnya(
+                              addYearsToIsoDate(tmtPangkatTerakhir, 4)
+                            )
+                          }
+                          className="text-[11px] font-medium text-teal-700 hover:text-teal-900"
+                        >
+                          +4 Tahun
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="date"
+                      value={tmtKenaikanPangkatBerikutnya}
+                      onChange={(e) => setTmtKenaikanPangkatBerikutnya(e.target.value)}
+                      className="w-full px-3 py-2 text-sm tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      TMT Kenaikan Berkala (KGB) Terakhir
+                    </label>
+                    <input
+                      type="date"
+                      value={tmtKgbTerakhir}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setTmtKgbTerakhir(val);
+                        if (val && !tmtKgbBerikutnya) {
+                          setTmtKgbBerikutnya(addYearsToIsoDate(val, 2));
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-sm tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-medium text-slate-700">
+                        Jadwal Kenaikan Berkala (KGB) Berikutnya (ASN)
+                      </label>
+                      {tmtKgbTerakhir && (
+                        <button
+                          type="button"
+                          onClick={() => setTmtKgbBerikutnya(addYearsToIsoDate(tmtKgbTerakhir, 2))}
+                          className="text-[11px] font-medium text-teal-700 hover:text-teal-900"
+                        >
+                          Hitung KGB +2 Tahun
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="date"
+                      value={tmtKgbBerikutnya}
+                      onChange={(e) => setTmtKgbBerikutnya(e.target.value)}
+                      className="w-full px-3 py-2 text-sm tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </div>

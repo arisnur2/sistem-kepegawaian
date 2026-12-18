@@ -7,10 +7,11 @@ import {
   FolderOpen,
   Printer,
   Trash2,
+  TrendingUp,
   Upload,
   X,
 } from 'lucide-react';
-import { DokumenPegawai, KategoriDokumen, Pegawai } from '../types/kepegawaian';
+import { DokumenPegawai, KategoriDokumen, NavTab, Pegawai } from '../types/kepegawaian';
 import {
   downloadDocumentFile,
   getDocumentPreviewUrl,
@@ -37,6 +38,7 @@ interface DataPegawaiViewProps {
     uploadedBy: string;
   }) => Promise<DokumenPegawai>;
   onDeleteDokumen: (dokumenId: string) => Promise<void>;
+  onNavigate?: (tab: NavTab) => void;
   onNotify: (msg: string, isError?: boolean) => void;
 }
 
@@ -48,6 +50,7 @@ export const DataPegawaiView: React.FC<DataPegawaiViewProps> = ({
   dokumenList,
   onUploadDokumen,
   onDeleteDokumen,
+  onNavigate,
   onNotify,
 }) => {
   const isAdmin = currentUser.roleAkun === 'admin';
@@ -306,7 +309,48 @@ export const DataPegawaiView: React.FC<DataPegawaiViewProps> = ({
             <dt className="text-slate-500">Alamat Domisili</dt>
             <dd className="mt-1 font-medium text-slate-900">{activePegawai.alamat}</dd>
           </div>
+          <div>
+            <dt className="text-slate-500">TMT Pangkat Terakhir</dt>
+            <dd className="mt-1 font-medium text-slate-900 tabular-nums">
+              {formatTanggalID(activePegawai.tmtPangkatTerakhir)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">No. SK Pangkat Terakhir</dt>
+            <dd className="mt-1 font-mono font-medium text-slate-900">
+              {activePegawai.nomorSkPangkatTerakhir || '—'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">Jadwal Kenaikan Pangkat Berikutnya</dt>
+            <dd className="mt-1 font-medium text-slate-900 tabular-nums">
+              {formatTanggalID(activePegawai.tmtKenaikanPangkatBerikutnya)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">Kenaikan Berkala (KGB) Terakhir / Berikutnya</dt>
+            <dd className="mt-1 font-medium text-slate-900 tabular-nums">
+              {formatTanggalID(activePegawai.tmtKgbTerakhir)} →{' '}
+              {formatTanggalID(activePegawai.tmtKgbBerikutnya)}
+            </dd>
+          </div>
         </dl>
+
+        {onNavigate && (
+          <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 no-print">
+            <span className="text-xs text-slate-500">
+              Perlu mengisi atau memperbarui riwayat kenaikan pangkat terakhir &amp; berkala?
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigate('kenaikan-pangkat')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 transition-colors"
+            >
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>Isi / Pantau Kenaikan Pangkat</span>
+            </button>
+          </div>
+        )}
 
         {/* Core Document Checklist */}
         <div className="mt-5 pt-4 border-t border-slate-100 no-print">

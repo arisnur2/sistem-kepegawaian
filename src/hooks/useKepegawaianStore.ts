@@ -72,6 +72,11 @@ function migrateStore(rawObj: Partial<KepegawaianDataStore>): KepegawaianDataSto
       password: p.password ?? seed?.password ?? 'pegawai123',
       roleAkun: p.roleAkun ?? seed?.roleAkun ?? 'karyawan',
       noKK: p.noKK ?? seed?.noKK ?? '',
+      tmtPangkatTerakhir: p.tmtPangkatTerakhir ?? seed?.tmtPangkatTerakhir,
+      nomorSkPangkatTerakhir: p.nomorSkPangkatTerakhir ?? seed?.nomorSkPangkatTerakhir,
+      tmtKenaikanPangkatBerikutnya:
+        p.tmtKenaikanPangkatBerikutnya ?? seed?.tmtKenaikanPangkatBerikutnya,
+      tmtKgbTerakhir: p.tmtKgbTerakhir ?? seed?.tmtKgbTerakhir,
     };
   });
 

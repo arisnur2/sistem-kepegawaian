@@ -1,6 +1,7 @@
 import {
   JenisCutiIjin,
   KategoriDokumen,
+  KenaikanStatus,
   LegalitasStatus,
   Pegawai,
   PengajuanCuti,
@@ -195,6 +196,84 @@ export function getGolonganRank(golongan: string): number {
   return index === -1 ? 999 : index;
 }
 
+const PNS_PROMOTION_PATH: Record<string, string> = {
+  'Pengatur (II/c)': 'Pengatur Tk. I (II/d)',
+  'Pengatur Tk. I (II/d)': 'Penata Muda (III/a)',
+  'Penata Muda (III/a)': 'Penata Muda Tk. I (III/b)',
+  'Penata Muda Tk. I (III/b)': 'Penata (III/c)',
+  'Penata (III/c)': 'Penata Tk. I (III/d)',
+  'Penata Tk. I (III/d)': 'Pembina (IV/a)',
+  'Pembina (IV/a)': 'Pembina Tk. I (IV/b)',
+  'Pembina Tk. I (IV/b)': 'Pembina Utama Muda (IV/c)',
+};
+
+export function getNextGolonganSuggestion(golongan: string): string | null {
+  return PNS_PROMOTION_PATH[golongan] ?? null;
+}
+
+export function addYearsToIsoDate(isoDate: string | undefined, years: number): string {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y + years, m - 1, d));
+  if (Number.isNaN(dt.getTime())) return '';
+  const yyyy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function isPegawaiAsn(p: Pegawai): boolean {
+  return p.statusKepegawaian === 'PNS' || p.statusKepegawaian === 'PPPK';
+}
+
+export function evaluateKenaikanStatus(
+  targetIsoDate: string | undefined,
+  eligible: boolean
+): {
+  status: KenaikanStatus;
+  daysLeft: number | null;
+  label: string;
+} {
+  if (!eligible) {
+    return { status: 'non_asn', daysLeft: null, label: 'Non-Golongan' };
+  }
+  if (!targetIsoDate) {
+    return { status: 'belum_tercatat', daysLeft: null, label: 'Belum Diisi' };
+  }
+  const days = hitungSelisihHari(targetIsoDate);
+  if (days === null) {
+    return { status: 'belum_tercatat', daysLeft: null, label: 'Belum Diisi' };
+  }
+  if (days <= 0) {
+    return {
+      status: 'jatuh_tempo',
+      daysLeft: days,
+      label: days === 0 ? 'Jatuh Tempo Hari Ini' : `Lewat ${Math.abs(days)} hr`,
+    };
+  }
+  if (days <= 90) {
+    return { status: 'segera', daysLeft: days, label: `Sisa ${days} hari` };
+  }
+  return { status: 'terjadwal', daysLeft: days, label: formatTanggalID(targetIsoDate) };
+}
+
+export function getOverallKenaikanStatus(p: Pegawai): KenaikanStatus {
+  if (!isPegawaiAsn(p)) return 'non_asn';
+  const kp = evaluateKenaikanStatus(
+    p.tmtKenaikanPangkatBerikutnya,
+    p.statusKepegawaian === 'PNS'
+  );
+  const kgb = evaluateKenaikanStatus(p.tmtKgbBerikutnya, true);
+  const priority: Record<KenaikanStatus, number> = {
+    jatuh_tempo: 4,
+    segera: 3,
+    belum_tercatat: 2,
+    terjadwal: 1,
+    non_asn: 0,
+  };
+  return priority[kp.status] >= priority[kgb.status] ? kp.status : kgb.status;
+}
+
 export function hitungSisaCutiTahunan(pegawai: Pegawai, cutiList: PengajuanCuti[]): number {
   const year = new Date().getFullYear().toString();
   const terpakai = cutiList
@@ -238,7 +317,11 @@ export function exportPegawaiToCsv(pegawaiList: Pegawai[], filename = 'data-pega
     'Rumpun Profesi',
     'Unit Kerja',
     'TMT Masuk',
-    'TMT KGB Berikutnya',
+    'TMT Pangkat Terakhir',
+    'No. SK Pangkat Terakhir',
+    'Jadwal Kenaikan Pangkat',
+    'TMT Berkala Terakhir',
+    'Jadwal KGB Berikutnya',
     'Status Aktif',
     'No STR',
     'Berlaku STR',
@@ -271,6 +354,10 @@ export function exportPegawaiToCsv(pegawaiList: Pegawai[], filename = 'data-pega
     p.rumpunProfesi,
     p.unitKerja,
     p.tmtMasuk,
+    p.tmtPangkatTerakhir ?? '-',
+    p.nomorSkPangkatTerakhir ?? '-',
+    p.tmtKenaikanPangkatBerikutnya ?? '-',
+    p.tmtKgbTerakhir ?? '-',
     p.tmtKgbBerikutnya ?? '-',
     p.statusAktif,
     p.wajibStrSip ? p.strNomor ?? '-' : 'Tidak Wajib',

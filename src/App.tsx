@@ -11,6 +11,7 @@ import { CutiView } from './components/CutiView';
 import { DataPegawaiView } from './components/DataPegawaiView';
 import { LaporanDukView } from './components/LaporanDukView';
 import { LoginView } from './components/LoginView';
+import { PangkatMonitorView } from './components/PangkatMonitorView';
 import { PegawaiDetailDrawer } from './components/PegawaiDetailDrawer';
 import { PegawaiDirectoryView } from './components/PegawaiDirectoryView';
 import { PegawaiFormModal } from './components/PegawaiFormModal';
@@ -20,7 +21,10 @@ import { StrSipMonitorView } from './components/StrSipMonitorView';
 import { SyncSettingsModal } from './components/SyncSettingsModal';
 import { useKepegawaianStore } from './hooks/useKepegawaianStore';
 import { NavTab, Pegawai } from './types/kepegawaian';
-import { getOverallLegalitasStatus } from './utils/kepegawaianUtils';
+import {
+  getOverallKenaikanStatus,
+  getOverallLegalitasStatus,
+} from './utils/kepegawaianUtils';
 
 const TAB_TITLES: Record<NavTab, string> = {
   ringkasan: 'Ringkasan Kepegawaian',
@@ -28,6 +32,7 @@ const TAB_TITLES: Record<NavTab, string> = {
   'arsip-pegawai': 'Arsip Pegawai (Semua Dokumen)',
   pegawai: 'Direktori Induk Pegawai',
   'str-sip': 'Pemantauan STR & SIP',
+  'kenaikan-pangkat': 'Pemantauan Kenaikan Pangkat',
   cuti: 'Cuti & Ijin',
   laporan: 'Laporan & DUK',
 };
@@ -98,6 +103,13 @@ export default function App() {
         status === 'segera_berakhir' ||
         status === 'belum_tercatat'
       );
+    }).length;
+  }, [pegawai]);
+
+  const alertPangkatCount = useMemo(() => {
+    return pegawai.filter((p) => {
+      const status = getOverallKenaikanStatus(p);
+      return status === 'jatuh_tempo' || status === 'segera' || status === 'belum_tercatat';
     }).length;
   }, [pegawai]);
 
@@ -212,6 +224,7 @@ export default function App() {
           void logout();
         }}
         alertLegalitasCount={alertLegalitasCount}
+        alertPangkatCount={alertPangkatCount}
         pendingCutiCount={pendingCutiCount}
         totalDokumenCount={dokumen.length}
         syncSettings={syncSettings}
@@ -295,6 +308,7 @@ export default function App() {
               dokumenList={dokumen}
               onUploadDokumen={uploadDokumen}
               onDeleteDokumen={deleteDokumen}
+              onNavigate={setActiveTab}
               onNotify={showToast}
             />
           )}
@@ -328,6 +342,29 @@ export default function App() {
                   showToast('Masa berlaku STR / SIP berhasil diperbarui.');
                 } catch (err) {
                   showToast(err instanceof Error ? err.message : 'Gagal memperbarui STR / SIP.', true);
+                }
+              }}
+              onSelectPegawai={(p) => {
+                if (isAdmin) setSelectedPegawaiId(p.id);
+              }}
+            />
+          )}
+
+          {activeTab === 'kenaikan-pangkat' && (
+            <PangkatMonitorView
+              currentUser={currentUser}
+              pegawaiList={pegawai}
+              onUpdatePegawai={async (id, updates) => {
+                try {
+                  await updatePegawai(id, updates);
+                  showToast('Data kenaikan pangkat & berkala berhasil diperbarui.');
+                } catch (err) {
+                  showToast(
+                    err instanceof Error
+                      ? err.message
+                      : 'Gagal memperbarui data kenaikan pangkat.',
+                    true
+                  );
                 }
               }}
               onSelectPegawai={(p) => {
