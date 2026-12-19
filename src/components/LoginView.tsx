@@ -32,7 +32,9 @@ interface LoginViewProps {
   ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
   onRegisterKaryawan: (params: {
     nama: string;
-    nipAtauNik: string;
+    userId: string;
+    nip: string;
+    nik: string;
     password: string;
     unitKerja: UnitKerja;
     statusKepegawaian: StatusKepegawaian;
@@ -53,7 +55,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [showPassword, setShowPassword] = useState(false);
 
   const [regNama, setRegNama] = useState('');
-  const [regNipNik, setRegNipNik] = useState('');
+  const [regUserId, setRegUserId] = useState('');
+  const [regNip, setRegNip] = useState('');
+  const [regNik, setRegNik] = useState('');
   const [regUnitKerja, setRegUnitKerja] = useState<UnitKerja>('Poli Umum');
   const [regStatus, setRegStatus] = useState<StatusKepegawaian>('PPPK');
   const [regPassword, setRegPassword] = useState('');
@@ -106,7 +110,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
     try {
       const res = await onLogin(userId, password);
       if (!res.ok) {
-        setError(res.error ?? 'Gagal masuk. Periksa User ID / NIP / NIK dan Password Anda.');
+        setError(res.error ?? 'Gagal masuk. Periksa User ID dan Password Anda.');
       }
     } finally {
       setIsSubmitting(false);
@@ -125,7 +129,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
     try {
       const res = await onRegisterKaryawan({
         nama: regNama,
-        nipAtauNik: regNipNik,
+        userId: regUserId.trim(),
+        nip: regNip.trim(),
+        nik: regNik.trim(),
         password: regPassword,
         unitKerja: regUnitKerja,
         statusKepegawaian: regStatus,
@@ -310,7 +316,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Masuk ke Portal Pegawai</h2>
                   <p className="mt-1 text-sm text-slate-600">
-                    Masukkan NIP / NIK, User ID, atau Email beserta Password akun Anda.
+                    Masukkan User ID dan Password akun Anda untuk masuk ke Portal Pegawai.
                   </p>
                 </div>
 
@@ -339,7 +345,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       htmlFor="login-userid"
                       className="block text-xs font-semibold text-slate-700 mb-1.5"
                     >
-                      NIP / NIK / User ID
+                      User ID
                     </label>
                     <div className="relative">
                       <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -350,10 +356,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
                         autoComplete="username"
                         value={userId}
                         onChange={(e) => setUserId(e.target.value)}
-                        placeholder="NIP/NIK atau kebonagung.tu@gmail.com"
+                        placeholder="Contoh: ratna.dokter"
                         className="w-full pl-10 pr-3.5 py-2.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700 focus:border-teal-700 transition-colors"
                       />
                     </div>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Login menggunakan User ID akun (terpisah dari NIP / NIK).
+                    </p>
                   </div>
 
                   <div>
@@ -401,7 +410,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Pendaftaran Akun Karyawan</h2>
                   <p className="mt-1 text-sm text-slate-600">
-                    Daftar mandiri menggunakan NIP atau NIK dan buat Password untuk mengakses Data Pegawai serta Cuti &amp; Ijin.
+                    Daftar mandiri dengan membuat User ID &amp; Password untuk mengakses Data Pegawai serta Cuti &amp; Ijin.
                   </p>
                 </div>
 
@@ -435,20 +444,58 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
                   <div>
                     <label
-                      htmlFor="reg-nipnik"
+                      htmlFor="reg-userid"
                       className="block text-xs font-semibold text-slate-700 mb-1"
                     >
-                      NIP atau NIK (Untuk Login) <span className="text-red-600">*</span>
+                      User ID (Khusus Login) <span className="text-red-600">*</span>
                     </label>
                     <input
-                      id="reg-nipnik"
+                      id="reg-userid"
                       type="text"
                       required
-                      value={regNipNik}
-                      onChange={(e) => setRegNipNik(e.target.value)}
-                      placeholder="Masukkan NIP atau 16 digit NIK KTP"
+                      minLength={3}
+                      autoComplete="username"
+                      value={regUserId}
+                      onChange={(e) => setRegUserId(e.target.value)}
+                      placeholder="Contoh: siti.bidan (berbeda dari NIP/NIK)"
                       className="w-full px-3.5 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700"
                     />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="reg-nip"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        NIP / NRPTT <span className="text-red-600">*</span>
+                      </label>
+                      <input
+                        id="reg-nip"
+                        type="text"
+                        required
+                        value={regNip}
+                        onChange={(e) => setRegNip(e.target.value)}
+                        placeholder="Contoh: 19950101 202421 2 001"
+                        className="w-full px-3.5 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="reg-nik"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        NIK (KTP)
+                      </label>
+                      <input
+                        id="reg-nik"
+                        type="text"
+                        value={regNik}
+                        onChange={(e) => setRegNik(e.target.value)}
+                        placeholder="16 digit NIK KTP"
+                        className="w-full px-3.5 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-700"
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -570,7 +617,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     Data pegawai, arsip dokumen (Ijazah, KTP, KK), serta pengajuan cuti &amp; ijin otomatis tersinkronisasi antara laptop Admin dan HP seluruh karyawan.
                   </p>
                   <p className="text-slate-500">
-                    Belum punya akun? Buka tab <span className="font-semibold text-teal-800">Daftar Karyawan</span> di atas lalu daftar memakai NIP atau NIK Anda.
+                    Belum punya akun? Buka tab <span className="font-semibold text-teal-800">Daftar Karyawan</span> di atas lalu buat User ID &amp; Password Anda.
                   </p>
                 </div>
               </div>

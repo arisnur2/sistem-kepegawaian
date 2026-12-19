@@ -162,6 +162,18 @@ export const PegawaiDetailDrawer: React.FC<PegawaiDetailDrawerProps> = ({
             <h3 className="text-sm font-semibold text-slate-900">Informasi Kepegawaian</h3>
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-xs border-t border-slate-100 pt-3">
               <div>
+                <dt className="text-slate-500">User ID (Login Akun)</dt>
+                <dd className="mt-0.5 font-mono font-semibold text-teal-800">{pegawai.userId}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">NIP / NRPTT</dt>
+                <dd className="mt-0.5 font-mono text-slate-900">{pegawai.nip || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">NIK (KTP)</dt>
+                <dd className="mt-0.5 font-mono text-slate-900">{pegawai.nik || '—'}</dd>
+              </div>
+              <div>
                 <dt className="text-slate-500">Jabatan</dt>
                 <dd className="mt-0.5 font-medium text-slate-900">{pegawai.jabatan}</dd>
               </div>

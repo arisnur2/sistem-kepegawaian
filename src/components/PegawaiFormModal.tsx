@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { FileSpreadsheet, UserPlus, X } from 'lucide-react';
 import {
   JenisKelamin,
   Pegawai,
@@ -9,6 +9,7 @@ import {
   StatusKepegawaian,
   UnitKerja,
 } from '../types/kepegawaian';
+import { BulkImportSummary } from '../utils/excelPegawai';
 import {
   addYearsToIsoDate,
   GOLONGAN_OPTIONS,
@@ -16,12 +17,18 @@ import {
   STATUS_KEPEGAWAIAN_OPTIONS,
   UNIT_KERJA_OPTIONS,
 } from '../utils/kepegawaianUtils';
+import { PegawaiExcelImportPanel } from './PegawaiExcelImportPanel';
 
 interface PegawaiFormModalProps {
   open: boolean;
   editingPegawai: Pegawai | null;
   onClose: () => void;
   onSave: (data: Omit<Pegawai, 'id' | 'updatedAt'>, editingId?: string) => void;
+  onImportRows?: (
+    rows: Omit<Pegawai, 'id' | 'updatedAt'>[],
+    mode: 'skip' | 'update'
+  ) => Promise<BulkImportSummary>;
+  onNotify?: (msg: string, isError?: boolean) => void;
 }
 
 export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
@@ -29,7 +36,10 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
   editingPegawai,
   onClose,
   onSave,
+  onImportRows,
+  onNotify,
 }) => {
+  const [createMode, setCreateMode] = useState<'manual' | 'excel'>('manual');
   const [nama, setNama] = useState('');
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('pegawai123');
@@ -67,6 +77,7 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    setCreateMode('manual');
     if (editingPegawai) {
       setNama(editingPegawai.nama);
       setUserId(editingPegawai.userId);
@@ -212,7 +223,9 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
               {editingPegawai ? 'Ubah Data Pegawai' : 'Tambah Pegawai Baru'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Lengkapi identitas, kredensial akun login, status kepegawaian, dan legalitas praktik
+              {editingPegawai
+                ? 'Perbarui identitas, kredensial akun login, status kepegawaian, dan legalitas praktik'
+                : 'Tambah satu pegawai secara manual atau unggah data massal lewat file Excel (.xlsx)'}
             </p>
           </div>
           <button
@@ -225,6 +238,55 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
           </button>
         </div>
 
+        {!editingPegawai && onImportRows && (
+          <div className="px-6 pt-4 pb-0 border-b border-slate-100 bg-slate-50/70">
+            <div
+              className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg mb-3"
+              role="tablist"
+              aria-label="Metode tambah pegawai"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={createMode === 'manual'}
+                onClick={() => setCreateMode('manual')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  createMode === 'manual'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Input Manual</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={createMode === 'excel'}
+                onClick={() => setCreateMode('excel')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  createMode === 'excel'
+                    ? 'bg-white text-teal-800 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Unggah File Excel</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!editingPegawai && onImportRows && createMode === 'excel' ? (
+          <div className="overflow-y-auto p-6">
+            <PegawaiExcelImportPanel
+              onImportRows={onImportRows}
+              onDone={onClose}
+              onCancel={onClose}
+              onNotify={onNotify}
+            />
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-6">
           {/* Identitas Utama */}
           <div className="space-y-4">
@@ -337,9 +399,12 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
                   required
                   value={userId}
                   onChange={(e) => setUserId(e.target.value)}
-                  placeholder="Contoh: budi.perawat atau email"
+                  placeholder="Contoh: budi.perawat (bukan NIP/NIK)"
                   className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Digunakan khusus untuk login (terpisah dari NIP / NIK).
+                </p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -387,7 +452,12 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
                   onChange={(e) => {
                     const val = e.target.value as StatusKepegawaian;
                     setStatusKepegawaian(val);
-                    if (val === 'BLUD' || val === 'Kontrak Daerah') {
+                    if (
+                      val === 'PPPK PW' ||
+                      val === 'BLUD' ||
+                      val === 'Kontrak Daerah' ||
+                      val === 'Ponkesdes'
+                    ) {
                       setPangkatGolongan('Non-Golongan');
                     }
                   }}
@@ -757,6 +827,7 @@ export const PegawaiFormModal: React.FC<PegawaiFormModalProps> = ({
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

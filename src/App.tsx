@@ -14,6 +14,7 @@ import { LoginView } from './components/LoginView';
 import { PangkatMonitorView } from './components/PangkatMonitorView';
 import { PegawaiDetailDrawer } from './components/PegawaiDetailDrawer';
 import { PegawaiDirectoryView } from './components/PegawaiDirectoryView';
+import { PegawaiExcelImportModal } from './components/PegawaiExcelImportModal';
 import { PegawaiFormModal } from './components/PegawaiFormModal';
 import { RingkasanView } from './components/RingkasanView';
 import { Sidebar } from './components/Sidebar';
@@ -57,6 +58,7 @@ export default function App() {
     logout,
     registerKaryawan,
     addPegawai,
+    importPegawaiBulk,
     updatePegawai,
     deletePegawai,
     addDiklat,
@@ -76,6 +78,7 @@ export default function App() {
 
   const [selectedPegawaiId, setSelectedPegawaiId] = useState<string | null>(null);
   const [formModalOpen, setFormModalOpen] = useState(false);
+  const [excelImportModalOpen, setExcelImportModalOpen] = useState(false);
   const [editingPegawai, setEditingPegawai] = useState<Pegawai | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<Pegawai | null>(null);
@@ -329,6 +332,8 @@ export default function App() {
               onSelectPegawai={(p) => setSelectedPegawaiId(p.id)}
               onEditPegawai={handleOpenEditPegawai}
               onAddPegawai={handleOpenAddPegawai}
+              onOpenExcelImport={() => setExcelImportModalOpen(true)}
+              onNotify={showToast}
             />
           )}
 
@@ -464,6 +469,18 @@ export default function App() {
             setEditingPegawai(null);
           }}
           onSave={handleSavePegawai}
+          onImportRows={importPegawaiBulk}
+          onNotify={showToast}
+        />
+      )}
+
+      {/* Standalone Excel Bulk Import Modal */}
+      {isAdmin && (
+        <PegawaiExcelImportModal
+          open={excelImportModalOpen}
+          onClose={() => setExcelImportModalOpen(false)}
+          onImportRows={importPegawaiBulk}
+          onNotify={showToast}
         />
       )}
 

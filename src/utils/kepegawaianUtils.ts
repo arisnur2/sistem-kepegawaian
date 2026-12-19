@@ -13,8 +13,10 @@ import {
 export const STATUS_KEPEGAWAIAN_OPTIONS: StatusKepegawaian[] = [
   'PNS',
   'PPPK',
+  'PPPK PW',
   'BLUD',
   'Kontrak Daerah',
+  'Ponkesdes',
 ];
 
 export const RUMPUN_PROFESI_OPTIONS: RumpunProfesi[] = [
@@ -333,8 +335,11 @@ export function exportPegawaiToCsv(pegawaiList: Pegawai[], filename = 'data-pega
   ];
 
   const escapeCsv = (val: string | undefined) => {
-    const str = (val ?? '').replace(/"/g, '""');
-    return `"${str}"`;
+    let str = val ?? '';
+    if (str.length > 0 && (/^[=+\t\r@]/.test(str) || (str.startsWith('-') && str.length > 1))) {
+      str = `'${str}`;
+    }
+    return `"${str.replace(/"/g, '""')}"`;
   };
 
   const rows = pegawaiList.map((p, idx) => [

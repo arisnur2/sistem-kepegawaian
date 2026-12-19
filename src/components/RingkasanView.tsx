@@ -59,9 +59,11 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
     const total = pegawaiList.length;
     const pns = pegawaiList.filter((p) => p.statusKepegawaian === 'PNS').length;
     const pppk = pegawaiList.filter((p) => p.statusKepegawaian === 'PPPK').length;
+    const pppkPw = pegawaiList.filter((p) => p.statusKepegawaian === 'PPPK PW').length;
     const blud = pegawaiList.filter((p) => p.statusKepegawaian === 'BLUD').length;
     const kontrak = pegawaiList.filter((p) => p.statusKepegawaian === 'Kontrak Daerah').length;
-    const bludKontrak = blud + kontrak;
+    const ponkesdes = pegawaiList.filter((p) => p.statusKepegawaian === 'Ponkesdes').length;
+    const bludKontrak = blud + kontrak + ponkesdes;
 
     const legalitasAlerts = pegawaiList
       .map((p) => {
@@ -113,9 +115,11 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
       total,
       pns,
       pppk,
+      pppkPw,
       blud,
       kontrak,
-      asn: pns + pppk,
+      ponkesdes,
+      asn: pns + pppk + pppkPw,
       bludKontrak,
       legalitasAlerts,
       kgbTerdekat,
@@ -464,8 +468,11 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
   const maxRumpunCount = Math.max(1, ...stats.rumpunCounts.map((r) => r.count));
   const pctPns = stats.total > 0 ? Math.round((stats.pns / stats.total) * 100) : 0;
   const pctPppk = stats.total > 0 ? Math.round((stats.pppk / stats.total) * 100) : 0;
+  const pctPppkPw = stats.total > 0 ? Math.round((stats.pppkPw / stats.total) * 100) : 0;
   const pctBlud = stats.total > 0 ? Math.round((stats.blud / stats.total) * 100) : 0;
-  const pctKontrak = stats.total > 0 ? Math.max(0, 100 - pctPns - pctPppk - pctBlud) : 0;
+  const pctKontrak = stats.total > 0 ? Math.round((stats.kontrak / stats.total) * 100) : 0;
+  const pctPonkesdes =
+    stats.total > 0 ? Math.max(0, 100 - pctPns - pctPppk - pctPppkPw - pctBlud - pctKontrak) : 0;
   const pctAsn = stats.total > 0 ? Math.round((stats.asn / stats.total) * 100) : 0;
   const pctNonAsn = stats.total > 0 ? Math.max(0, 100 - pctAsn) : 0;
 
@@ -475,8 +482,10 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
     const raw = [
       { label: 'PNS', count: stats.pns, color: '#0F766E' },
       { label: 'PPPK', count: stats.pppk, color: '#14B8A6' },
+      { label: 'PPPK PW', count: stats.pppkPw, color: '#06B6D4' },
       { label: 'BLUD', count: stats.blud, color: '#0284C7' },
       { label: 'Kontrak', count: stats.kontrak, color: '#94A3B8' },
+      { label: 'Ponkesdes', count: stats.ponkesdes, color: '#D97706' },
     ].filter((seg) => seg.count > 0);
     let offset = 0;
     return raw.map((seg) => {
@@ -486,7 +495,16 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
       offset += length;
       return { ...seg, length, offset: currentOffset };
     });
-  }, [stats.pns, stats.pppk, stats.blud, stats.kontrak, stats.total, donutCircumference]);
+  }, [
+    stats.pns,
+    stats.pppk,
+    stats.pppkPw,
+    stats.blud,
+    stats.kontrak,
+    stats.ponkesdes,
+    stats.total,
+    donutCircumference,
+  ]);
 
   return (
     <div className="space-y-6">
@@ -579,7 +597,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
               {stats.asn}
             </span>
             <span className="text-xs text-slate-600 tabular-nums">
-              {stats.pns} PNS · {stats.pppk} PPPK
+              {stats.pns} PNS · {stats.pppk} PPPK · {stats.pppkPw} PW
             </span>
           </div>
           <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
@@ -594,7 +612,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
 
         <div className="bg-white border border-slate-200 rounded-xl p-5 hover:border-teal-300/80 hover:shadow-sm transition-all duration-150">
           <div className="flex items-center justify-between">
-            <div className="text-xs font-medium text-slate-500">Non-ASN (BLUD &amp; Kontrak)</div>
+            <div className="text-xs font-medium text-slate-500">Non-ASN</div>
             <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
               <BriefcaseMedical className="w-4 h-4" />
             </div>
@@ -612,7 +630,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
               <div className="h-full bg-sky-600 rounded-full" style={{ width: `${pctNonAsn}%` }} />
             </div>
             <div className="text-xs text-slate-500 tabular-nums">
-              {stats.blud} BLUD · {stats.kontrak} Kontrak Daerah
+              {stats.blud} BLUD · {stats.kontrak} Kontrak · {stats.ponkesdes} Ponkesdes
             </div>
           </div>
         </div>
@@ -956,6 +974,16 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
                 </div>
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <span className="flex items-center gap-2 text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-cyan-500 shrink-0" />
+                    <span>PPPK PW</span>
+                  </span>
+                  <span className="font-mono font-semibold text-slate-900">
+                    {stats.pppkPw}{' '}
+                    <span className="text-slate-400 font-normal">({pctPppkPw}%)</span>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <span className="flex items-center gap-2 text-slate-700">
                     <span className="w-2.5 h-2.5 rounded-sm bg-sky-600 shrink-0" />
                     <span>BLUD</span>
                   </span>
@@ -964,7 +992,7 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
                     <span className="text-slate-400 font-normal">({pctBlud}%)</span>
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <span className="flex items-center gap-2 text-slate-700">
                     <span className="w-2.5 h-2.5 rounded-sm bg-slate-400 shrink-0" />
                     <span>Kontrak Daerah</span>
@@ -972,6 +1000,16 @@ export const RingkasanView: React.FC<RingkasanViewProps> = ({
                   <span className="font-mono font-semibold text-slate-900">
                     {stats.kontrak}{' '}
                     <span className="text-slate-400 font-normal">({pctKontrak}%)</span>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-amber-600 shrink-0" />
+                    <span>Ponkesdes</span>
+                  </span>
+                  <span className="font-mono font-semibold text-slate-900">
+                    {stats.ponkesdes}{' '}
+                    <span className="text-slate-400 font-normal">({pctPonkesdes}%)</span>
                   </span>
                 </div>
               </div>

@@ -1,4 +1,10 @@
-export type StatusKepegawaian = 'PNS' | 'PPPK' | 'BLUD' | 'Kontrak Daerah';
+export type StatusKepegawaian =
+  | 'PNS'
+  | 'PPPK'
+  | 'PPPK PW'
+  | 'BLUD'
+  | 'Kontrak Daerah'
+  | 'Ponkesdes';
 
 export type JenisKelamin = 'Laki-laki' | 'Perempuan';
 

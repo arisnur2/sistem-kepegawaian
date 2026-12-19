@@ -24,6 +24,7 @@ import {
   saveDocumentFile,
 } from '../utils/documentStorage';
 import { decodePegawaiSyncToken } from '../utils/syncUtils';
+import type { BulkImportSummary } from '../utils/excelPegawai';
 
 const STORAGE_KEY = 'simpeg_puskesmas_kebonagung_pacitan_v1';
 const SESSION_KEY = 'simpeg_puskesmas_kebonagung_session_v1';
@@ -441,7 +442,7 @@ export function useKepegawaianStore() {
           if (!res.ok || !data?.ok || !data.token || !data.currentUser) {
             return {
               ok: false,
-              error: data?.error ?? 'NIP/NIK/User ID atau Password tidak sesuai.',
+              error: data?.error ?? 'User ID atau Password tidak sesuai.',
             };
           }
 
@@ -461,25 +462,18 @@ export function useKepegawaianStore() {
         }
       }
 
-      // Mode Lokal
+      // Mode Lokal: Login khusus menggunakan User ID (terpisah dari NIP / NIK)
       const normalized = identifier.trim().toLowerCase();
-      const normalizedCompact = normalized.replace(/\s+/g, '');
       const cleanPassword = password.trim();
 
-      const matchingAccounts = store.pegawai.filter((p) => {
-        const matchUserId = p.userId.trim().toLowerCase() === normalized;
-        const matchEmail = Boolean(p.email) && p.email.trim().toLowerCase() === normalized;
-        const matchNip =
-          Boolean(p.nip) && p.nip.trim().toLowerCase().replace(/\s+/g, '') === normalizedCompact;
-        const matchNik =
-          Boolean(p.nik) && p.nik.trim().toLowerCase().replace(/\s+/g, '') === normalizedCompact;
-        return matchUserId || matchEmail || matchNip || matchNik;
-      });
+      const matchingAccounts = store.pegawai.filter(
+        (p) => p.userId.trim().toLowerCase() === normalized
+      );
 
       if (matchingAccounts.length === 0) {
         return {
           ok: false,
-          error: `Akun "${identifier.trim()}" belum ada di perangkat ini (tersimpan ${store.pegawai.length} akun lokal).`,
+          error: `User ID "${identifier.trim()}" belum terdaftar di perangkat ini (tersimpan ${store.pegawai.length} akun lokal).`,
         };
       }
 
@@ -505,7 +499,10 @@ export function useKepegawaianStore() {
   const registerKaryawan = useCallback(
     async (params: {
       nama: string;
-      nipAtauNik: string;
+      userId: string;
+      nip?: string;
+      nik?: string;
+      nipAtauNik?: string;
       password: string;
       jabatan?: string;
       unitKerja?: UnitKerja;
@@ -552,12 +549,18 @@ export function useKepegawaianStore() {
       }
 
       const cleanNama = params.nama.trim();
-      const cleanIdentifier = params.nipAtauNik.trim();
-      const compactIdentifier = cleanIdentifier.replace(/\s+/g, '').toLowerCase();
+      const cleanUserId = params.userId.trim();
+      const cleanNip = (params.nip ?? params.nipAtauNik ?? '').trim();
+      const cleanNik = (params.nik ?? '').trim();
+      const compactNip = cleanNip.replace(/\s+/g, '').toLowerCase();
+      const compactNik = cleanNik.replace(/\s+/g, '').toLowerCase();
       const cleanPassword = params.password.trim();
 
-      if (!cleanNama || !cleanIdentifier) {
-        return { ok: false, error: 'Nama lengkap dan NIP/NIK wajib diisi.' };
+      if (!cleanNama || !cleanUserId || !cleanNip) {
+        return { ok: false, error: 'Nama lengkap, User ID, dan NIP / NRPTT wajib diisi.' };
+      }
+      if (cleanUserId.length < 3) {
+        return { ok: false, error: 'User ID minimal 3 karakter.' };
       }
       if (cleanPassword.length < 6) {
         return { ok: false, error: 'Password minimal 6 karakter.' };
@@ -565,31 +568,38 @@ export function useKepegawaianStore() {
 
       const duplicate = store.pegawai.find((p) => {
         const uid = p.userId.trim().toLowerCase();
-        const nip = p.nip.trim().replace(/\s+/g, '').toLowerCase();
-        const nik = p.nik.trim().replace(/\s+/g, '').toLowerCase();
+        const existingNip = p.nip.trim().replace(/\s+/g, '').toLowerCase();
+        const existingNik = p.nik.trim().replace(/\s+/g, '').toLowerCase();
         return (
-          uid === cleanIdentifier.toLowerCase() ||
-          nip === compactIdentifier ||
-          (Boolean(nik) && nik === compactIdentifier)
+          uid === cleanUserId.toLowerCase() ||
+          (Boolean(compactNip) && existingNip === compactNip) ||
+          (Boolean(compactNik) && Boolean(existingNik) && existingNik === compactNik)
         );
       });
 
       if (duplicate) {
+        const sameUid = duplicate.userId.trim().toLowerCase() === cleanUserId.toLowerCase();
+        const sameNip =
+          Boolean(compactNip) &&
+          duplicate.nip.trim().replace(/\s+/g, '').toLowerCase() === compactNip;
         return {
           ok: false,
-          error: `NIP/NIK "${cleanIdentifier}" sudah terdaftar atas nama ${duplicate.nama}. Silakan langsung masuk melalui tab Masuk Akun.`,
+          error: sameUid
+            ? `User ID "${cleanUserId}" sudah digunakan. Silakan pilih User ID lain.`
+            : sameNip
+              ? `NIP "${cleanNip}" sudah terdaftar atas nama ${duplicate.nama}.`
+              : `NIK "${cleanNik}" sudah terdaftar atas nama ${duplicate.nama}.`,
         };
       }
 
-      const is16DigitNik = /^\d{16}$/.test(compactIdentifier);
       const status = params.statusKepegawaian ?? 'PPPK';
       const newPegawai: Pegawai = {
         id: `peg-${Date.now().toString(36)}`,
-        userId: cleanIdentifier,
+        userId: cleanUserId,
         password: cleanPassword,
         roleAkun: 'karyawan',
-        nip: cleanIdentifier,
-        nik: is16DigitNik ? compactIdentifier : '',
+        nip: cleanNip,
+        nik: cleanNik,
         noKK: '',
         nama: cleanNama,
         tempatLahir: 'Pacitan',
@@ -598,7 +608,12 @@ export function useKepegawaianStore() {
         pendidikanTerakhir: '-',
         statusKepegawaian: status,
         pangkatGolongan:
-          status === 'BLUD' || status === 'Kontrak Daerah' ? 'Non-Golongan' : 'Golongan VII',
+          status === 'PPPK PW' ||
+          status === 'BLUD' ||
+          status === 'Kontrak Daerah' ||
+          status === 'Ponkesdes'
+            ? 'Non-Golongan'
+            : 'Golongan VII',
         jabatan: params.jabatan?.trim() || 'Staf Pelaksana',
         rumpunProfesi: 'Tata Usaha & Penunjang',
         unitKerja: params.unitKerja ?? 'Poli Umum',
@@ -1133,6 +1148,165 @@ export function useKepegawaianStore() {
     persistNow(next);
   }, [storageMode, refreshFromD1, persistNow]);
 
+  const importPegawaiBulk = useCallback(
+    async (
+      rows: Omit<Pegawai, 'id' | 'updatedAt'>[],
+      mode: 'skip' | 'update' = 'skip'
+    ): Promise<BulkImportSummary> => {
+      if (rows.length === 0) {
+        return { ok: false, added: 0, updated: 0, skipped: 0, errors: ['Tidak ada data pegawai untuk diimpor.'] };
+      }
+
+      if (storageMode === 'd1') {
+        const chunkSize = 25;
+        let totalAdded = 0;
+        let totalUpdated = 0;
+        let totalSkipped = 0;
+        const allErrors: string[] = [];
+        let latestPegawai: Pegawai[] | null = null;
+        let latestCuti: PengajuanCuti[] | null = null;
+        let latestDokumen: DokumenPegawai[] | null = null;
+
+        for (let offset = 0; offset < rows.length; offset += chunkSize) {
+          const slice = rows.slice(offset, offset + chunkSize);
+          try {
+            const res = await apiFetch('/api/pegawai/import-bulk', {
+              method: 'POST',
+              body: JSON.stringify({ rows: slice, mode }),
+            });
+            const body = (await res.json().catch(() => null)) as {
+              ok?: boolean;
+              added?: number;
+              updated?: number;
+              skipped?: number;
+              errors?: string[];
+              pegawai?: Pegawai[];
+              cuti?: PengajuanCuti[];
+              dokumen?: DokumenPegawai[];
+              error?: string;
+            } | null;
+
+            if (!res.ok || !body?.ok) {
+              return {
+                ok: false,
+                added: totalAdded,
+                updated: totalUpdated,
+                skipped: totalSkipped,
+                errors: [...allErrors, body?.error ?? 'Gagal mengimpor sebagian data pegawai ke D1.'],
+              };
+            }
+
+            totalAdded += body.added ?? 0;
+            totalUpdated += body.updated ?? 0;
+            totalSkipped += body.skipped ?? 0;
+            if (Array.isArray(body.errors)) allErrors.push(...body.errors);
+            if (body.pegawai) latestPegawai = body.pegawai;
+            if (body.cuti) latestCuti = body.cuti;
+            if (body.dokumen) latestDokumen = body.dokumen;
+          } catch {
+            return {
+              ok: false,
+              added: totalAdded,
+              updated: totalUpdated,
+              skipped: totalSkipped,
+              errors: [...allErrors, 'Koneksi ke server Cloudflare D1 terputus saat mengimpor data.'],
+            };
+          }
+        }
+
+        if (latestPegawai) {
+          setStore((prev) => ({
+            pegawai: latestPegawai ?? prev.pegawai,
+            cuti: latestCuti ?? prev.cuti,
+            dokumen: latestDokumen ?? prev.dokumen,
+            lastUpdated: new Date().toISOString(),
+          }));
+          setLastSyncedAt(new Date().toISOString());
+        }
+
+        return {
+          ok: true,
+          added: totalAdded,
+          updated: totalUpdated,
+          skipped: totalSkipped,
+          errors: allErrors,
+        };
+      }
+
+      // Mode lokal
+      const now = new Date().toISOString();
+      let added = 0;
+      let updated = 0;
+      let skipped = 0;
+      const errors: string[] = [];
+
+      setStore((prev) => {
+        const nextPegawai = [...prev.pegawai];
+        const byUid = new Map<string, number>();
+        const byNip = new Map<string, number>();
+        nextPegawai.forEach((p, idx) => {
+          byUid.set(p.userId.trim().toLowerCase(), idx);
+          const cn = p.nip.replace(/\s+/g, '').toLowerCase();
+          if (cn) byNip.set(cn, idx);
+        });
+
+        rows.forEach((row, i) => {
+          const normUid = row.userId.trim().toLowerCase();
+          const compactNip = row.nip.replace(/\s+/g, '').toLowerCase();
+          const existingIdx = byUid.get(normUid) ?? byNip.get(compactNip);
+
+          if (existingIdx !== undefined) {
+            if (mode === 'skip') {
+              skipped++;
+              return;
+            }
+            const existing = nextPegawai[existingIdx];
+            if (existing.roleAkun === 'admin') {
+              skipped++;
+              errors.push(`"${row.nama}": Akun Admin tidak dapat ditimpa melalui unggah Excel.`);
+              return;
+            }
+            nextPegawai[existingIdx] = {
+              ...existing,
+              ...row,
+              id: existing.id,
+              userId: existing.userId,
+              roleAkun: 'karyawan',
+              password: row.password?.trim().length >= 6 ? row.password.trim() : existing.password,
+              riwayatDiklat: existing.riwayatDiklat,
+              updatedAt: now,
+            };
+            updated++;
+            return;
+          }
+
+          const newPegawai: Pegawai = {
+            ...row,
+            roleAkun: 'karyawan',
+            id: `peg-${Date.now().toString(36)}-${i}`,
+            updatedAt: now,
+          };
+          const newIdx = nextPegawai.length;
+          nextPegawai.push(newPegawai);
+          byUid.set(normUid, newIdx);
+          if (compactNip) byNip.set(compactNip, newIdx);
+          added++;
+        });
+
+        const next: KepegawaianDataStore = {
+          ...prev,
+          pegawai: nextPegawai,
+          lastUpdated: now,
+        };
+        persistNow(next);
+        return next;
+      });
+
+      return { ok: true, added, updated, skipped, errors };
+    },
+    [storageMode, persistNow]
+  );
+
   return {
     storageMode,
     pegawai: store.pegawai,
@@ -1153,6 +1327,7 @@ export function useKepegawaianStore() {
     logout,
     registerKaryawan,
     addPegawai,
+    importPegawaiBulk,
     updatePegawai,
     deletePegawai,
     addDiklat,

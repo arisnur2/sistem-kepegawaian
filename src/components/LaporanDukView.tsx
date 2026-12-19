@@ -1,6 +1,7 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Download,
+  FileSpreadsheet,
   FileUp,
   Printer,
   RefreshCw,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { StorageMode, SyncSettings } from '../hooks/useKepegawaianStore';
 import { DokumenPegawai, Pegawai, PengajuanCuti } from '../types/kepegawaian';
+import { exportPegawaiToExcel } from '../utils/excelPegawai';
 import {
   exportPegawaiToCsv,
   formatTanggalID,
@@ -51,6 +53,7 @@ export const LaporanDukView: React.FC<LaporanDukViewProps> = ({
   onNotify,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
   const formattedLastSync = lastSyncedAt
     ? new Intl.DateTimeFormat('id-ID', {
         hour: '2-digit',
@@ -123,8 +126,31 @@ export const LaporanDukView: React.FC<LaporanDukViewProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={isExportingExcel || dukSorted.length === 0}
+            onClick={async () => {
+              setIsExportingExcel(true);
+              try {
+                await exportPegawaiToExcel(
+                  dukSorted,
+                  `DUK-Puskesmas-Kebonagung-${new Date().toISOString().slice(0, 10)}.xlsx`
+                );
+                onNotify(`Laporan DUK Excel (${dukSorted.length} pegawai) berhasil diunduh.`);
+              } catch {
+                onNotify('Gagal membuat file Excel Laporan DUK.', true);
+              } finally {
+                setIsExportingExcel(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+            <span>{isExportingExcel ? 'Menyiapkan...' : 'Unduh Excel (.xlsx)'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={dukSorted.length === 0}
             onClick={() => exportPegawaiToCsv(dukSorted, 'DUK-Puskesmas-Kebonagung-Pacitan.csv')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Ekspor CSV</span>

@@ -2,12 +2,15 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowUpDown,
   Download,
+  FileSpreadsheet,
   Pencil,
   Search,
+  Upload,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { Pegawai, StatusKepegawaian, UnitKerja } from '../types/kepegawaian';
+import { exportPegawaiToExcel } from '../utils/excelPegawai';
 import {
   evaluateSipStatus,
   evaluateStrStatus,
@@ -24,6 +27,8 @@ interface PegawaiDirectoryViewProps {
   onSelectPegawai: (pegawai: Pegawai) => void;
   onEditPegawai: (pegawai: Pegawai) => void;
   onAddPegawai: () => void;
+  onOpenExcelImport?: () => void;
+  onNotify?: (msg: string, isError?: boolean) => void;
 }
 
 type SortField = 'nama' | 'golongan' | 'tmtMasuk' | 'unitKerja';
@@ -33,12 +38,27 @@ export const PegawaiDirectoryView: React.FC<PegawaiDirectoryViewProps> = ({
   onSelectPegawai,
   onEditPegawai,
   onAddPegawai,
+  onOpenExcelImport,
+  onNotify,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'Semua' | StatusKepegawaian>('Semua');
   const [unitFilter, setUnitFilter] = useState<'Semua' | UnitKerja>('Semua');
   const [sortField, setSortField] = useState<SortField>('golongan');
   const [sortAsc, setSortAsc] = useState(true);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
+
+  const handleExportExcel = async () => {
+    setIsExportingExcel(true);
+    try {
+      await exportPegawaiToExcel(filteredList);
+      onNotify?.(`Berhasil mengunduh ${filteredList.length} data pegawai ke file Excel (.xlsx).`);
+    } catch {
+      onNotify?.('Gagal membuat file Excel data pegawai.', true);
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
 
   const filteredList = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -48,7 +68,9 @@ export const PegawaiDirectoryView: React.FC<PegawaiDirectoryViewProps> = ({
       if (!q) return true;
       return (
         p.nama.toLowerCase().includes(q) ||
+        p.userId.toLowerCase().includes(q) ||
         p.nip.toLowerCase().includes(q) ||
+        p.nik.toLowerCase().includes(q) ||
         p.jabatan.toLowerCase().includes(q) ||
         p.rumpunProfesi.toLowerCase().includes(q) ||
         p.unitKerja.toLowerCase().includes(q)
@@ -83,8 +105,10 @@ export const PegawaiDirectoryView: React.FC<PegawaiDirectoryViewProps> = ({
     'Semua',
     'PNS',
     'PPPK',
+    'PPPK PW',
     'BLUD',
     'Kontrak Daerah',
+    'Ponkesdes',
   ];
 
   return (
@@ -98,14 +122,38 @@ export const PegawaiDirectoryView: React.FC<PegawaiDirectoryViewProps> = ({
             Basis data kepegawaian PNS, PPPK, BLUD, dan tenaga kontrak UPTD Puskesmas Kebonagung.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => exportPegawaiToCsv(filteredList)}
-          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
-        >
-          <Download className="w-3.5 h-3.5 text-slate-500" />
-          <span>Unduh CSV ({filteredList.length})</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {onOpenExcelImport && (
+            <button
+              type="button"
+              onClick={onOpenExcelImport}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Unggah Excel</span>
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={isExportingExcel || filteredList.length === 0}
+            onClick={() => void handleExportExcel()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+            <span>
+              {isExportingExcel ? 'Menyiapkan...' : `Unduh Excel (${filteredList.length})`}
+            </span>
+          </button>
+          <button
+            type="button"
+            disabled={filteredList.length === 0}
+            onClick={() => exportPegawaiToCsv(filteredList)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Download className="w-3.5 h-3.5 text-slate-500" />
+            <span>Unduh CSV</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter & Search Toolbar */}
@@ -192,14 +240,26 @@ export const PegawaiDirectoryView: React.FC<PegawaiDirectoryViewProps> = ({
                   Setel Ulang Filter
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={onAddPegawai}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800"
-                >
-                  <UserPlus className="w-4 h-4" />
-                  <span>Tambah Pegawai Pertama</span>
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={onAddPegawai}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    <span>Tambah Pegawai Pertama</span>
+                  </button>
+                  {onOpenExcelImport && (
+                    <button
+                      type="button"
+                      onClick={onOpenExcelImport}
+                      className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100"
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span>Unggah File Excel</span>
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           </div>

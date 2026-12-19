@@ -720,26 +720,19 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
     const identifier = (body?.identifier ?? '').trim();
     const password = (body?.password ?? '').trim();
     if (!identifier || !password) {
-      return jsonResponse({ error: 'NIP/NIK/User ID dan Password wajib diisi.' }, 400);
+      return jsonResponse({ error: 'User ID dan Password wajib diisi.' }, 400);
     }
 
     const norm = identifier.toLowerCase();
-    const compact = norm.replace(/\s+/g, '');
 
     const candidates = await db
-      .prepare(
-        `SELECT * FROM pegawai
-         WHERE LOWER(TRIM(user_id)) = ?
-            OR LOWER(TRIM(email)) = ?
-            OR REPLACE(LOWER(TRIM(nip)), ' ', '') = ?
-            OR REPLACE(LOWER(TRIM(nik)), ' ', '') = ?`
-      )
-      .bind(norm, norm, compact, compact)
+      .prepare('SELECT * FROM pegawai WHERE LOWER(TRIM(user_id)) = ?')
+      .bind(norm)
       .all<PegawaiRow>();
 
     if (candidates.results.length === 0) {
       return jsonResponse(
-        { error: `Akun "${identifier}" tidak ditemukan di database Puskesmas.` },
+        { error: `User ID "${identifier}" tidak ditemukan di database Puskesmas.` },
         401
       );
     }
@@ -769,23 +762,32 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
     return jsonResponse({ ok: true, token, ...bootstrap });
   }
 
-  // Public Karyawan Self-Registration using NIP/NIK & Password
+  // Public Karyawan Self-Registration using separate User ID, NIP, NIK & Password
   if (path === '/api/auth/register' && method === 'POST') {
     const body = (await request.json().catch(() => null)) as {
       nama?: string;
+      userId?: string;
+      nip?: string;
+      nik?: string;
       nipAtauNik?: string;
       password?: string;
       unitKerja?: UnitKerja;
       statusKepegawaian?: StatusKepegawaian;
     } | null;
 
-    const cleanNama = (body?.nama ?? '').trim();
-    const cleanId = (body?.nipAtauNik ?? '').trim();
-    const compactId = cleanId.replace(/\s+/g, '').toLowerCase();
+    const cleanNama = (body?.nama ?? '').trim().slice(0, 140);
+    const cleanUserId = (body?.userId ?? '').trim().slice(0, 100);
+    const cleanNip = (body?.nip ?? body?.nipAtauNik ?? '').trim().slice(0, 60);
+    const cleanNik = (body?.nik ?? '').trim().slice(0, 30);
+    const compactNip = cleanNip.replace(/\s+/g, '').toLowerCase();
+    const compactNik = cleanNik.replace(/\s+/g, '').toLowerCase();
     const cleanPassword = (body?.password ?? '').trim();
 
-    if (!cleanNama || !cleanId) {
-      return jsonResponse({ error: 'Nama lengkap dan NIP/NIK wajib diisi.' }, 400);
+    if (!cleanNama || !cleanUserId || !cleanNip) {
+      return jsonResponse({ error: 'Nama lengkap, User ID, dan NIP / NRPTT wajib diisi.' }, 400);
+    }
+    if (cleanUserId.length < 3) {
+      return jsonResponse({ error: 'User ID minimal 3 karakter.' }, 400);
     }
     if (cleanPassword.length < 6) {
       return jsonResponse({ error: 'Password minimal 6 karakter.' }, 400);
@@ -793,31 +795,66 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
 
     const existing = await db
       .prepare(
-        `SELECT nama FROM pegawai
+        `SELECT nama, user_id, nip, nik FROM pegawai
          WHERE LOWER(TRIM(user_id)) = ?
-            OR REPLACE(LOWER(TRIM(nip)), ' ', '') = ?
-            OR (TRIM(nik) != '' AND REPLACE(LOWER(TRIM(nik)), ' ', '') = ?)
+            OR (TRIM(nip) != '' AND REPLACE(LOWER(TRIM(nip)), ' ', '') = ?)
+            OR (? != '' AND TRIM(nik) != '' AND REPLACE(LOWER(TRIM(nik)), ' ', '') = ?)
          LIMIT 1`
       )
-      .bind(cleanId.toLowerCase(), compactId, compactId)
-      .first<{ nama: string }>();
+      .bind(cleanUserId.toLowerCase(), compactNip, compactNik, compactNik)
+      .first<{ nama: string; user_id: string; nip: string; nik: string }>();
 
     if (existing) {
+      const sameUid = existing.user_id.trim().toLowerCase() === cleanUserId.toLowerCase();
+      const sameNip = existing.nip.trim().replace(/\s+/g, '').toLowerCase() === compactNip;
       return jsonResponse(
         {
-          error: `NIP/NIK "${cleanId}" sudah terdaftar atas nama ${existing.nama}. Silakan langsung masuk melalui tab Masuk Akun.`,
+          error: sameUid
+            ? `User ID "${cleanUserId}" sudah digunakan. Silakan pilih User ID lain.`
+            : sameNip
+              ? `NIP "${cleanNip}" sudah terdaftar atas nama ${existing.nama}.`
+              : `NIK "${cleanNik}" sudah terdaftar atas nama ${existing.nama}.`,
         },
         409
       );
     }
 
+    const allowedStatus = new Set<StatusKepegawaian>([
+      'PNS',
+      'PPPK',
+      'PPPK PW',
+      'BLUD',
+      'Kontrak Daerah',
+      'Ponkesdes',
+    ]);
+    const allowedUnits = new Set<UnitKerja>([
+      'Manajemen & Tata Usaha',
+      'Poli Umum',
+      'Poli Gigi & Mulut',
+      'Poli KIA, KB & Imunisasi',
+      'UGD / Ruang Tindakan',
+      'Ruang Bersalin (PONED)',
+      'Ruang Farmasi & Gudang Obat',
+      'Laboratorium',
+      'Gizi, Kesling & Promkes',
+      'Pustu & Polindes Wilayah',
+    ]);
+
     const id = `peg-${Date.now().toString(36)}-${crypto.getRandomValues(new Uint8Array(2))[0].toString(16)}`;
     const pwHash = await hashPassword(cleanPassword, 10000);
-    const is16DigitNik = /^\d{16}$/.test(compactId);
-    const statusKepegawaian: StatusKepegawaian = body?.statusKepegawaian ?? 'PPPK';
-    const unitKerja: UnitKerja = body?.unitKerja ?? 'Poli Umum';
+    const statusKepegawaian: StatusKepegawaian = allowedStatus.has(
+      body?.statusKepegawaian as StatusKepegawaian
+    )
+      ? (body?.statusKepegawaian as StatusKepegawaian)
+      : 'PPPK';
+    const unitKerja: UnitKerja = allowedUnits.has(body?.unitKerja as UnitKerja)
+      ? (body?.unitKerja as UnitKerja)
+      : 'Poli Umum';
     const pangkatGolongan =
-      statusKepegawaian === 'BLUD' || statusKepegawaian === 'Kontrak Daerah'
+      statusKepegawaian === 'PPPK PW' ||
+      statusKepegawaian === 'BLUD' ||
+      statusKepegawaian === 'Kontrak Daerah' ||
+      statusKepegawaian === 'Ponkesdes'
         ? 'Non-Golongan'
         : 'Golongan VII';
     const now = new Date().toISOString();
@@ -834,10 +871,10 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
       )
       .bind(
         id,
-        cleanId,
+        cleanUserId,
         pwHash,
-        cleanId,
-        is16DigitNik ? compactId : '',
+        cleanNip,
+        cleanNik,
         cleanNama,
         statusKepegawaian,
         pangkatGolongan,
@@ -952,6 +989,263 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
 
     const createdRow = await db.prepare('SELECT * FROM pegawai WHERE id = ?').bind(id).first<PegawaiRow>();
     return jsonResponse({ ok: true, pegawai: createdRow ? mapPegawaiRow(createdRow) : null }, 201);
+  }
+
+  // Admin: Bulk Import Pegawai from Excel / CSV
+  if (path === '/api/pegawai/import-bulk' && method === 'POST') {
+    if (auth.roleAkun !== 'admin') {
+      return jsonResponse({ error: 'Hanya Admin Tata Usaha yang dapat mengimpor data pegawai.' }, 403);
+    }
+
+    const body = (await request.json().catch(() => null)) as {
+      rows?: Partial<Omit<Pegawai, 'id' | 'updatedAt'>>[];
+      mode?: 'skip' | 'update';
+    } | null;
+
+    if (!Array.isArray(body?.rows) || body.rows.length === 0) {
+      return jsonResponse({ error: 'Data pegawai untuk diimpor kosong atau tidak valid.' }, 400);
+    }
+    if (body.rows.length > 100) {
+      return jsonResponse({ error: 'Maksimal 100 baris per permintaan unggah.' }, 400);
+    }
+
+    const mode: 'skip' | 'update' = body.mode === 'update' ? 'update' : 'skip';
+    const allowedStatus = new Set<StatusKepegawaian>([
+      'PNS',
+      'PPPK',
+      'PPPK PW',
+      'BLUD',
+      'Kontrak Daerah',
+      'Ponkesdes',
+    ]);
+    const allowedGender = new Set(['Laki-laki', 'Perempuan']);
+    const allowedAktif = new Set<StatusAktif>(['Aktif', 'Cuti', 'Tugas Belajar', 'Pensiun / Mutasi']);
+    const allowedRumpun = new Set<Pegawai['rumpunProfesi']>([
+      'Dokter Umum',
+      'Dokter Gigi',
+      'Perawat',
+      'Bidan',
+      'Apoteker & Farmasi',
+      'Ahli Gizi & Kesling',
+      'ATLM / Laboratorium',
+      'Promkes & Kesmas',
+      'Tata Usaha & Penunjang',
+    ]);
+    const allowedUnits = new Set<UnitKerja>([
+      'Manajemen & Tata Usaha',
+      'Poli Umum',
+      'Poli Gigi & Mulut',
+      'Poli KIA, KB & Imunisasi',
+      'UGD / Ruang Tindakan',
+      'Ruang Bersalin (PONED)',
+      'Ruang Farmasi & Gudang Obat',
+      'Laboratorium',
+      'Gizi, Kesling & Promkes',
+      'Pustu & Polindes Wilayah',
+    ]);
+
+    const existingRes = await db
+      .prepare('SELECT id, user_id, nip, role_akun FROM pegawai')
+      .all<{ id: string; user_id: string; nip: string; role_akun: RoleAkun }>();
+
+    const byUid = new Map<string, { id: string; role_akun: RoleAkun }>();
+    const byNip = new Map<string, { id: string; role_akun: RoleAkun }>();
+    for (const r of existingRes.results) {
+      byUid.set(r.user_id.trim().toLowerCase(), { id: r.id, role_akun: r.role_akun });
+      const cNip = r.nip.replace(/\s+/g, '').toLowerCase();
+      if (cNip) byNip.set(cNip, { id: r.id, role_akun: r.role_akun });
+    }
+
+    const now = new Date().toISOString();
+    const statements: D1PreparedStatement[] = [];
+    const errors: string[] = [];
+    let added = 0;
+    let updated = 0;
+    let skipped = 0;
+
+    for (let i = 0; i < body.rows.length; i++) {
+      const row = body.rows[i];
+      const nama = String(row?.nama ?? '').trim().slice(0, 140);
+      const nip = String(row?.nip ?? '').trim().slice(0, 60);
+      const userId = String(row?.userId ?? '').trim().slice(0, 100);
+
+      if (!nama || !nip || !userId) {
+        skipped++;
+        errors.push(`Data ke-${i + 1}: Nama, NIP, atau User ID kosong.`);
+        continue;
+      }
+
+      const normUid = userId.toLowerCase();
+      const compactNip = nip.replace(/\s+/g, '').toLowerCase();
+      const matched = byUid.get(normUid) ?? byNip.get(compactNip);
+
+      const statusKepegawaian: StatusKepegawaian = allowedStatus.has(
+        row.statusKepegawaian as StatusKepegawaian
+      )
+        ? (row.statusKepegawaian as StatusKepegawaian)
+        : 'PPPK';
+      const jenisKelamin = allowedGender.has(String(row.jenisKelamin))
+        ? (row.jenisKelamin as 'Laki-laki' | 'Perempuan')
+        : 'Perempuan';
+      const statusAktif: StatusAktif = allowedAktif.has(row.statusAktif as StatusAktif)
+        ? (row.statusAktif as StatusAktif)
+        : 'Aktif';
+      const rumpunProfesi: Pegawai['rumpunProfesi'] = allowedRumpun.has(
+        row.rumpunProfesi as Pegawai['rumpunProfesi']
+      )
+        ? (row.rumpunProfesi as Pegawai['rumpunProfesi'])
+        : 'Tata Usaha & Penunjang';
+      const unitKerja: UnitKerja = allowedUnits.has(row.unitKerja as UnitKerja)
+        ? (row.unitKerja as UnitKerja)
+        : 'Poli Umum';
+      const cutiNum = Number(row.jatahCutiTahunan);
+      const jatahCuti = Number.isFinite(cutiNum) && cutiNum >= 0 && cutiNum <= 60 ? Math.round(cutiNum) : 12;
+      const pangkatGolongan =
+        String(row.pangkatGolongan ?? '').trim().slice(0, 60) ||
+        (statusKepegawaian === 'PPPK PW' ||
+        statusKepegawaian === 'BLUD' ||
+        statusKepegawaian === 'Kontrak Daerah' ||
+        statusKepegawaian === 'Ponkesdes'
+          ? 'Non-Golongan'
+          : 'Golongan VII');
+      const wajibStrSip = Boolean(row.wajibStrSip);
+      const strSeumurHidup = wajibStrSip && Boolean(row.strSeumurHidup);
+      const cleanDate = (v: unknown) => {
+        const s = String(v ?? '').trim();
+        return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+      };
+
+      if (matched) {
+        if (mode === 'skip') {
+          skipped++;
+          continue;
+        }
+        if (matched.role_akun === 'admin') {
+          skipped++;
+          errors.push(`"${nama}": Akun Admin tidak dapat ditimpa melalui unggah Excel.`);
+          continue;
+        }
+        statements.push(
+          db
+            .prepare(
+              `UPDATE pegawai SET
+                nip = ?, nik = ?, no_kk = ?, nama = ?,
+                tempat_lahir = ?, tanggal_lahir = ?, jenis_kelamin = ?, pendidikan_terakhir = ?,
+                status_kepegawaian = ?, pangkat_golongan = ?, jabatan = ?, rumpun_profesi = ?, unit_kerja = ?,
+                tmt_masuk = ?, tmt_pangkat_terakhir = ?, nomor_sk_pangkat_terakhir = ?,
+                tmt_kenaikan_pangkat_berikutnya = ?, tmt_kgb_terakhir = ?, tmt_kgb_berikutnya = ?,
+                status_aktif = ?, no_telepon = ?, email = ?, alamat = ?,
+                wajib_str_sip = ?, str_nomor = ?, str_berlaku = ?, str_seumur_hidup = ?,
+                sip_nomor = ?, sip_berlaku = ?, jatah_cuti_tahunan = ?, catatan = ?, updated_at = ?
+              WHERE id = ? AND role_akun = 'karyawan'`
+            )
+            .bind(
+              nip,
+              String(row.nik ?? '').trim().slice(0, 30),
+              String(row.noKK ?? '').trim().slice(0, 30),
+              nama,
+              String(row.tempatLahir ?? 'Pacitan').trim().slice(0, 80),
+              cleanDate(row.tanggalLahir) ?? '1992-01-01',
+              jenisKelamin,
+              String(row.pendidikanTerakhir ?? '-').trim().slice(0, 100),
+              statusKepegawaian,
+              pangkatGolongan,
+              String(row.jabatan ?? 'Staf Pelaksana').trim().slice(0, 120),
+              rumpunProfesi,
+              unitKerja,
+              cleanDate(row.tmtMasuk) ?? now.slice(0, 10),
+              cleanDate(row.tmtPangkatTerakhir),
+              String(row.nomorSkPangkatTerakhir ?? '').trim().slice(0, 100) || null,
+              cleanDate(row.tmtKenaikanPangkatBerikutnya),
+              cleanDate(row.tmtKgbTerakhir),
+              cleanDate(row.tmtKgbBerikutnya),
+              statusAktif,
+              String(row.noTelepon ?? '').trim().slice(0, 40),
+              String(row.email ?? '').trim().slice(0, 120),
+              String(row.alamat ?? 'Kec. Kebonagung, Kab. Pacitan').trim().slice(0, 240),
+              wajibStrSip ? 1 : 0,
+              wajibStrSip ? String(row.strNomor ?? '').trim().slice(0, 80) || null : null,
+              wajibStrSip && !strSeumurHidup ? cleanDate(row.strBerlaku) : null,
+              strSeumurHidup ? 1 : 0,
+              wajibStrSip ? String(row.sipNomor ?? '').trim().slice(0, 80) || null : null,
+              wajibStrSip ? cleanDate(row.sipBerlaku) : null,
+              jatahCuti,
+              String(row.catatan ?? '').trim().slice(0, 300) || null,
+              now,
+              matched.id
+            )
+        );
+        updated++;
+        continue;
+      }
+
+      const rawPw = String(row.password ?? '').trim();
+      const safePw = rawPw.length >= 6 ? rawPw : 'pegawai123';
+      const pwHash = await hashPassword(safePw, 2000);
+      const id = `peg-${Date.now().toString(36)}-${i}-${crypto.getRandomValues(new Uint8Array(2))[0].toString(16)}`;
+
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO pegawai (
+              id, user_id, password_hash, role_akun, nip, nik, no_kk, nama,
+              tempat_lahir, tanggal_lahir, jenis_kelamin, pendidikan_terakhir,
+              status_kepegawaian, pangkat_golongan, jabatan, rumpun_profesi, unit_kerja,
+              tmt_masuk, tmt_pangkat_terakhir, nomor_sk_pangkat_terakhir, tmt_kenaikan_pangkat_berikutnya,
+              tmt_kgb_terakhir, tmt_kgb_berikutnya, status_aktif, no_telepon, email, alamat,
+              wajib_str_sip, str_nomor, str_berlaku, str_seumur_hidup, sip_nomor, sip_berlaku,
+              jatah_cuti_tahunan, riwayat_diklat_json, catatan, updated_at
+            ) VALUES (?, ?, ?, 'karyawan', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`
+          )
+          .bind(
+            id,
+            userId,
+            pwHash,
+            nip,
+            String(row.nik ?? '').trim().slice(0, 30),
+            String(row.noKK ?? '').trim().slice(0, 30),
+            nama,
+            String(row.tempatLahir ?? 'Pacitan').trim().slice(0, 80),
+            cleanDate(row.tanggalLahir) ?? '1992-01-01',
+            jenisKelamin,
+            String(row.pendidikanTerakhir ?? '-').trim().slice(0, 100),
+            statusKepegawaian,
+            pangkatGolongan,
+            String(row.jabatan ?? 'Staf Pelaksana').trim().slice(0, 120),
+            rumpunProfesi,
+            unitKerja,
+            cleanDate(row.tmtMasuk) ?? now.slice(0, 10),
+            cleanDate(row.tmtPangkatTerakhir),
+            String(row.nomorSkPangkatTerakhir ?? '').trim().slice(0, 100) || null,
+            cleanDate(row.tmtKenaikanPangkatBerikutnya),
+            cleanDate(row.tmtKgbTerakhir),
+            cleanDate(row.tmtKgbBerikutnya),
+            statusAktif,
+            String(row.noTelepon ?? '').trim().slice(0, 40),
+            String(row.email ?? '').trim().slice(0, 120),
+            String(row.alamat ?? 'Kec. Kebonagung, Kab. Pacitan').trim().slice(0, 240),
+            wajibStrSip ? 1 : 0,
+            wajibStrSip ? String(row.strNomor ?? '').trim().slice(0, 80) || null : null,
+            wajibStrSip && !strSeumurHidup ? cleanDate(row.strBerlaku) : null,
+            strSeumurHidup ? 1 : 0,
+            wajibStrSip ? String(row.sipNomor ?? '').trim().slice(0, 80) || null : null,
+            wajibStrSip ? cleanDate(row.sipBerlaku) : null,
+            jatahCuti,
+            String(row.catatan ?? '').trim().slice(0, 300) || null,
+            now
+          )
+      );
+      byUid.set(normUid, { id, role_akun: 'karyawan' });
+      byNip.set(compactNip, { id, role_akun: 'karyawan' });
+      added++;
+    }
+
+    if (statements.length > 0) {
+      await db.batch(statements);
+    }
+
+    const payload = await buildBootstrapPayload(db, auth);
+    return jsonResponse({ ok: true, added, updated, skipped, errors, ...payload });
   }
 
   // Update Pegawai (Admin full edit OR owner STR/SIP update)
